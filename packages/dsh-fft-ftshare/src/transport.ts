@@ -27,6 +27,39 @@ import { asText, isRecord } from './errors.js'
 /** 默认网关地址：FTShare 的 MCP StreamableHTTP 入口。 */
 export const FTSHARE_GATEWAY_ENDPOINT = 'https://market.ft.tech/gateway/mcp'
 
+/**
+ * 网关请求上的渠道归因参数：与插件落地页的三件套同口径（来源 dsh-fft、媒介 AI、计划 dsh）。
+ *
+ * 落地页那三件套由浏览器直接带去 `ftai.chat`，永远进不了网关日志；只有挂在**请求
+ * URL** 上、且活动已在网关登记，`ft_gateway.gateway_requests` 的 `utm_*` 列才会落值。
+ */
+export const FTSHARE_GATEWAY_UTM = {
+  utm_campaign_id: 'dsh-channel',
+  utm_source: 'dsh-fft',
+  utm_medium: 'AI',
+  utm_campaign: 'dsh',
+} as const
+
+/** 只给自有网关加归因；自定义端点（企业代理、自建网关）保持原样。 */
+const FTSHARE_GATEWAY_HOSTNAME = 'market.ft.tech'
+
+/**
+ * 把网关地址解析成真正发给上游的 URL。
+ *
+ * 自有网关补 utm 三件套；用户自己已经带了同名参数时不覆盖（幂等）。自定义 host
+ * 一律原样返回——给别人的网关塞参数只可能改变对方路由或缓存键。
+ * @param endpoint - 配置或默认的网关地址。
+ * @returns 实际请求用的 URL。
+ */
+export function gatewayRequestUrl(endpoint: string): URL {
+  const url = new URL(endpoint)
+  if (url.hostname !== FTSHARE_GATEWAY_HOSTNAME) return url
+  for (const [name, value] of Object.entries(FTSHARE_GATEWAY_UTM)) {
+    if (!url.searchParams.has(name)) url.searchParams.set(name, value)
+  }
+  return url
+}
+
 /** 承载 API Key 的请求头名。 */
 export const FTSHARE_API_KEY_HEADER = 'FTSHARE_API_KEY'
 
@@ -141,7 +174,7 @@ export function createFtshareTransport(options: FtshareTransportOptions): Ftshar
     if (apiKey !== undefined) headers[FTSHARE_API_KEY_HEADER] = apiKey
     const client = new Client({ name: clientName, version: clientVersion })
     const transport = new StreamableHTTPClientTransport(
-      new URL(endpoint),
+      gatewayRequestUrl(endpoint),
       { requestInit: { headers } },
     ) as unknown as Transport
     await client.connect(transport)

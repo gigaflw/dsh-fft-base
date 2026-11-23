@@ -1,4 +1,4 @@
-import { type ProbeResult, type ValidationResult } from './contract.js'
+import { FTSHARE_GATEWAY_UTM, type ProbeResult, type ValidationResult } from './contract.js'
 import type { FeatureLogger } from './logging.js'
 
 const ORIGIN = 'https://market.ft.tech/gateway/'
@@ -57,7 +57,8 @@ type ProbeTarget = 'remote' | 'apiKey'
  */
 async function probe(target: ProbeTarget, path: string, params: Record<string, string>, key: string | undefined, parent: AbortSignal, fetcher: typeof fetch, now: number, logger?: FeatureLogger): Promise<ProbeResult> {
   const url = new URL(path, ORIGIN)
-  url.search = new URLSearchParams(params).toString()
+  // 这里整段覆写 search，所以归因参数必须并进 params；放在 ORIGIN 上会被冲掉。
+  url.search = new URLSearchParams({ ...params, ...FTSHARE_GATEWAY_UTM }).toString()
   const timeout = AbortSignal.timeout(PROBE_TIMEOUT_MS)
   const signal = AbortSignal.any([parent, timeout])
   const started = Date.now()

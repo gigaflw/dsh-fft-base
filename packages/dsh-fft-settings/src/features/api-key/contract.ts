@@ -15,6 +15,18 @@ export const FTSHARE_API_KEY_REF = 'FTSHARE_API_KEY' as const
  */
 export const FTSHARE_API_KEY_APPLY_URL = 'https://ftai.chat/ftshare?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh' as const
 /**
+ * 网关请求上的渠道归因参数：与上面的落地页三件套同口径（来源 dsh-fft、媒介 AI、计划 dsh）。
+ *
+ * 落地页那三件套由浏览器带走，进不了网关日志；探针请求是少数「由插件直接发往网关」
+ * 的固定流量，带上它才能让网关侧按 dsh 渠道统计设置页的 Key 验证行为。
+ */
+export const FTSHARE_GATEWAY_UTM = {
+  utm_campaign_id: 'dsh-channel',
+  utm_source: 'dsh-fft',
+  utm_medium: 'AI',
+  utm_campaign: 'dsh',
+} as const
+/**
  * 设备级「已看过免费 Key 提示」标记的 localStorage 键。
  *
  * 带版本号：改一次文案就把版本加一，让所有用户重新看一次，不需要让用户清缓存。
