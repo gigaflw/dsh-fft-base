@@ -7,6 +7,24 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.1] - 2026-11-23
+
+`settings` 与 `ftshare` 发往 FTShare 网关的请求统一带上渠道归因四件套（`utm_campaign_id=dsh-channel`、
+来源 `dsh-fft`、媒介 `AI`、计划 `dsh`）：`ftshare` 的 MCP 出站与 `settings` 的两条 Key 探针都会带。
+只对自有网关域名生效，自定义端点与调用方自带的同名参数都不改写。`plot` 本次没有改动。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-settings` 0.7.3
+- `@dsh-ft/dsh-fft-ftshare` 0.4.4
+
+### Added
+
+- 网关请求带渠道归因：MCP 会话（`initialize` / 工具调用）与设置页 Key 探针的 URL 带
+  `utm_campaign_id` / `utm_source` / `utm_medium` / `utm_campaign`，用于在网关访问日志里按渠道统计；
+  归因只加在 `market.ft.tech`，自定义网关与用户已带的同名参数保持原样。
+- 两个包各补一组归因测试：默认端点带齐四件套、与落地页口径一致、幂等、自定义端点不加、探针业务参数不丢。
+
 ## [1.5.0] - 2026-11-17
 
 `plot` 发布 0.2.0：新增热力图、矩形树图、瀑布图、事件时间轴与产业链示意图；出图默认在对话内直出，只有用户明确要求在 K 线图上画图时才交给 K 线工具。`settings` 与 `ftshare` 本次没有改动。
