@@ -41,6 +41,21 @@ assert.ok(meta.count >= 250, `目录条目数应覆盖上游全量，实际 ${me
   assert.deepEqual(missing.map(entry => entry.interface), [], '接口表里的接口名必须都能在目录里找到')
 }
 
+// —— 接口表的入参必须与目录一致：目录不认识的名字就是漂移 ——
+{
+  for (const entry of FTSHARE_CAPABILITIES) {
+    const catalogEntry = catalogEntryOf(catalog, entry.interface)
+    assert.ok(catalogEntry, `${entry.interface} 必须在目录里`)
+    const schema = catalogEntry.inputSchema
+    const props = Object.keys(schema?.properties ?? {})
+    const required = Array.isArray(schema?.required) ? schema.required : []
+    const unknown = Object.keys(entry.args).filter(name => !props.includes(name))
+    assert.deepEqual(unknown, [], `${entry.interface} 的入参里有目录不认识的名字：${unknown.join('、')}`)
+    const notRequired = required.filter(name => entry.args[name]?.required !== true)
+    assert.deepEqual(notRequired, [], `${entry.interface} 的上游必填没在我们这里标必填：${notRequired.join('、')}`)
+  }
+}
+
 // —— 生成器可复现：同样输入产出同样字节 ——
 {
   const tools = [{ tool: 'ft_v2_demo', title: '示例', description: '说明', inputSchema: { type: 'object', required: ['date'], properties: { date: { type: 'string' } } } }]

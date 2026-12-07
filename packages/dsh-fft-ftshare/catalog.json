@@ -28,6 +28,35 @@
       }
     },
     {
+      "name": "ft_v1_abnormal_trading_details_full",
+      "title": "龙虎榜个股全量明细",
+      "description": "查询指定交易日的龙虎榜个股全量明细，按“股票 × 原因组”返回一行，同一股票同一天可能因不同上榜原因返回多行，分页返回。每行含上榜原因、涨跌幅、收盘价、成交额、最近 3 个上榜日成交额、连榜天数/标记、流通市值、总市值、振幅、换手率、组级榜总额，以及买入/卖出前五席位。`trade_date` 必填，格式 YYYYMMDD，兼容 YYYY-MM-DD；`stock_code` 可选，六位代码可带 .SH、.SZ、.BJ 后缀或裸码；`page` 默认 1，`page_size` 默认 50、范围 1 至 200，超过 200 按 200 处理；非交易日、未来日期或当日无数据时 records 为空数组；沪深自 20170103 起、北交所自 20211115 起。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "description": "页码，可选，从 1 开始，默认 1；小于 1 按 1 处理",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，可选，默认 50，范围 1 至 200；超过 200 按 200 处理",
+            "type": "integer"
+          },
+          "stock_code": {
+            "description": "六位股票代码，可选，可带 .SH、.SZ、.BJ 后缀，也可传裸码",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "trade_date": {
+            "description": "交易日期，必填，格式 YYYYMMDD，兼容 YYYY-MM-DD，如 20261202",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "ft_v1_abnormal_trading_overview",
       "title": "龙虎榜总览",
       "description": "查询龙虎榜总览，按交易日返回当日上榜标的的代码、名称、涨跌幅、收盘价、成交额和上榜原因；同一标的在同一交易日可能因不同上榜原因返回多条记录，记录按上交所、深交所、北交所顺序展平为分页列表。传入 `date` 时返回指定交易日的数据，不传时返回最新数据。提示：`date` 格式 YYYYMMDD；不传返回最新快照；不含买卖营业部明细。支持分页；`page/page_size` 可省略，缺省 `1/200`，`page_size` 超过 500 按 500 处理。",
@@ -51,6 +80,94 @@
           }
         },
         "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v1_announcements_hk_market_announcements",
+      "title": "港股公告列表",
+      "description": "查询港股全量公告列表，数据自 2007-06-25 起，分页返回。所有条件可选、可自由组合：`keyword` 匹配简体标题，最多 60 字符；`category` 为港交所分类（5 位码、完整简体名或短别名），逗号多选、最多 20 个；`stock_code` 支持裸码、.HK、.XHKG、HK: 前缀；`start_date`、`end_date` 为 YYYYMMDD 闭区间，只给 end_date 返回 HTTP 400，不带 stock_code 时默认近一年；`page` 默认 1，`page_size` 默认 20、最大 500。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "description": "港交所分类，可选，5 位码、完整简体名或短别名，逗号多选、最多 20 个",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "end_date": {
+            "description": "公告日期终点，可选，YYYYMMDD；只给 end_date 返回 HTTP 400",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "keyword": {
+            "description": "标题关键词，可选，只匹配简体标题，最多 60 字符",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "page": {
+            "description": "页码，可选，默认 1",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，可选，默认 20，最大 500",
+            "type": "integer"
+          },
+          "start_date": {
+            "description": "公告日期起点，可选，YYYYMMDD；不带 stock_code 时默认近一年",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "stock_code": {
+            "description": "港股主代码，可选，支持裸码、.HK、.XHKG、HK: 前缀",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v1_announcements_hk_periodic_announcements",
+      "title": "港股定期公告列表",
+      "description": "查询港股定期公告列表，覆盖年报、中期/半年度报告、季度报告，数据自 2013-01-02 起，分页返回。所有条件可选、可自由组合：`keyword` 匹配简体标题，最多 60 字符；`report_type` 取 annual、semi_annual、quarterly，不传返回三类全部；`stock_code` 支持裸码、.HK、.XHKG、HK: 前缀；`start_date`、`end_date` 为 YYYYMMDD 闭区间，只给 end_date 返回 HTTP 400，不带 stock_code 时默认近一年；`page` 默认 1，`page_size` 默认 20、最大 500。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "description": "公告日期终点，可选，YYYYMMDD；只给 end_date 返回 HTTP 400",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "keyword": {
+            "description": "标题关键词，可选，只匹配简体标题，最多 60 字符",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "page": {
+            "description": "页码，可选，默认 1",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，可选，默认 20，最大 500",
+            "type": "integer"
+          },
+          "report_type": {
+            "description": "报告类型，可选，annual、semi_annual、quarterly；不传返回三类全部",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "start_date": {
+            "description": "公告日期起点，可选，YYYYMMDD；不带 stock_code 时默认近一年",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "stock_code": {
+            "description": "港股主代码，可选，支持裸码、.HK、.XHKG、HK: 前缀",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
         "additionalProperties": false
       }
     },
@@ -571,15 +688,17 @@
     {
       "name": "ft_v1_daec_stocks",
       "title": "A股行情列表",
-      "description": "分页获取全市场 A 股实时行情。",
+      "description": "分页获取全市场 A 股实时行情，已排除退市股。提示：`filter` 为筛选表达式，与板块内置筛选按 AND 合并，支持 `=`、`!=`、`>`、`>=`、`<`、`<=`、`IN [...]`、`AND`、`OR`、`!` 与括号，字符串字段支持 `contains`、`starts_with`、`ends_with`、`to_uppercase`、`to_lowercase` 及 `matches(文本, 正则)`，如 `close >= 10 AND name.contains(\"银行\")`；`order_by` 取 `field`、`field asc` 或 `field desc`，如 `change_rate desc`；可筛选与排序字段：symkey、symbol_id、market_id、name、close、open、high、low、prev_close、change、change_rate、change_rate_day5、change_rate_day10、change_rate_day20、change_rate_day60、change_rate_ytd、volume、turnover、buy_volume、sell_volume、ts_millis、concept_sectors、industry_sector、region_sector；空值在降序排序时排在最前，可先加 `field != null` 过滤；`metadata.total` 由服务端统计，可能仍为板块总数而不反映筛选，筛选结果条数以 `metadata.returned` 为准；`page` 默认 1，`page_size` 默认 20、无上限。",
       "inputSchema": {
         "type": "object",
         "properties": {
           "filter": {
+            "description": "筛选表达式，与板块内置筛选按 AND 合并；支持 `=`、`!=`、`>`、`>=`、`<`、`<=`、`IN [...]`、`AND`、`OR`、`!` 与括号，字符串字段支持 `contains`、`starts_with`、`ends_with`、`to_uppercase`、`to_lowercase`、`matches(文本, 正则)`；可筛选字段：symkey、symbol_id、market_id、name、close、open、high、low、prev_close、change、change_rate、change_rate_day5、change_rate_day10、change_rate_day20、change_rate_day60、change_rate_ytd、volume、turnover、buy_volume、sell_volume、ts_millis、concept_sectors、industry_sector、region_sector。示例：`close >= 10 AND name.contains(\"银行\")`",
             "maxLength": 4096,
             "type": "string"
           },
           "order_by": {
+            "description": "排序表达式，取 `field`、`field asc` 或 `field desc`，如 `change_rate desc`；可用字段同 `filter`；空值在降序排序时排在最前，可先加 `field != null` 过滤",
             "maxLength": 4096,
             "type": "string"
           },
@@ -809,7 +928,7 @@
         "type": "object",
         "properties": {
           "contract_code": {
-            "description": "合约代码，如 CU2607 / AU2608",
+            "description": "合约代码，如 CU2607 / AU2608，不区分大小写；CZCE 真实合约必须使用四位年份代码，如 AP2612",
             "maxLength": 4096,
             "type": "string"
           },
@@ -819,7 +938,7 @@
             "type": "string"
           },
           "exchange": {
-            "description": "交易所代码：shfe / dce / czce / cffex / ine / gfe",
+            "description": "交易所代码：shfe / dce / czce / cffex / ine / gfe（大小写不敏感）",
             "maxLength": 4096,
             "type": "string"
           },
@@ -869,7 +988,7 @@
         "type": "object",
         "properties": {
           "contract": {
-            "description": "合约代码，如 `ps2609`",
+            "description": "合约代码，如 `ps2609`，不区分大小写；CZCE 真实合约必须使用四位年份代码，如 `AP2612`",
             "maxLength": 4096,
             "type": "string"
           },
@@ -3033,9 +3152,82 @@
       }
     },
     {
+      "name": "ft_v1_futures_daily_kline",
+      "title": "期货官方日K与9999主连",
+      "description": "查询单个期货真实合约或 9999 主连的官方日 K 数据，支持单个交易日或日期范围查询。提示：`symbol` 必填，支持真实合约和 9999 主连，交易所后缀可带可不带，如 A2405、A2405.DCE、A9999、A9999.DCE；不带后缀时根据品种代码识别交易所，代码不区分大小写；CZCE 真实合约必须使用四位年份代码（如 AP2612.CZCE）；`trade_date` 与 `start_date`/`end_date` 二选一，区间查询必须同时提供 `start_date` 与 `end_date`，起始日期不能晚于结束日期；日期格式 `YYYYMMDD`；`rule_version` 仅用于 9999 主连映射，省略时默认 v1，真实合约无需传入；分页缺省 1/50，`page` 必须大于 0，`page_size` 超过 500 按 500 处理；响应 `symbol` 不带交易所后缀、大小写沿用官网，CZCE 真实合约返回四位年份代码。9999 主连起始时间按交易所区分：DCE 2000-05-08、SHFE 2002-01-07、CFFEX 2010-04-16、CZCE 2015-09-21、INE 2018-03-26、GFEX 2022-12-22；交易日 16:30、18:00 更新。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "description": "范围查询结束交易日，格式 YYYYMMDD；必须与 start_date 成对提供",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "page": {
+            "description": "页码，从 1 开始，默认 1；0 返回参数错误",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，默认 50；超过 500 按 500 处理，0 返回参数错误",
+            "type": "integer"
+          },
+          "rule_version": {
+            "description": "9999 主连映射规则版本，默认 v1；查询真实合约时无需传入",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "start_date": {
+            "description": "范围查询起始交易日，格式 YYYYMMDD；必须与 end_date 成对提供",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "symbol": {
+            "description": "期货合约或 9999 主连代码，必填；交易所后缀可带可不带，不区分大小写；CZCE 真实合约必须使用四位年份代码",
+            "examples": [
+              "A2405",
+              "A2405.DCE",
+              "AP2612.CZCE",
+              "A9999"
+            ],
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "trade_date": {
+            "description": "单个交易日，格式 YYYYMMDD；与 start_date/end_date 二选一",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v1_futures_dominant_mapping",
+      "title": "期货主力合约映射",
+      "description": "按生效交易日查询各交易所、各期货品种对应的主力合约代码。提示：`trade_date` 必填，格式 `YYYYMMDD`，必须是有效日期；`rule_version` 省略或传空值时默认 `v1`，支持 `v1`、`v2`、`v3`、`v4`，区分大小写，传入不支持的版本时返回成功响应与空数组；返回扁平数组，每条含 `trade_date`、`exchange`、`variety`、`dominant_symbol`、`rule_version`；`dominant_symbol` 按交易所官网口径返回，CZCE/CFFEX 大写、SHFE/INE/DCE/GFEX 小写，CZCE 统一四位年份；不分页；每晚 18:10 更新 T+1 数据；无匹配记录时返回空数组。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "rule_version": {
+            "description": "主力规则版本，支持 v1、v2、v3、v4，区分大小写；省略或空值默认 v1",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "trade_date": {
+            "description": "主力映射生效交易日，格式 YYYYMMDD，例如 20261123",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "ft_v1_futures_ft_limit",
       "title": "期货涨跌停价格",
-      "description": "查询指定交易所的期货合约涨跌停价格。`exchange` 必填；必须传单个 `trade_date`，或同时传 `start_date`/`end_date`，两种日期模式不能混用，`start_date`/`end_date` 间隔不能超过 31 天（超出返回参数错误）。支持按合约代码和品种代码过滤及分页。",
+      "description": "查询指定交易所的期货合约涨跌停价格。传入 `futures_code` 时可省略 `exchange`；不传 `futures_code` 时 `exchange` 必填；必须传单个 `trade_date`，或同时传 `start_date`/`end_date`，两种日期模式不能混用，`start_date`/`end_date` 间隔不能超过 31 天（超出返回参数错误）。支持按合约代码和品种代码过滤及分页。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3051,6 +3243,11 @@
           },
           "exchange": {
             "description": "交易所代码：SHFE/SHF、INE、CZCE/ZCE、CFFEX/CFX、DCE、GFEX/GFE",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "futures_code": {
+            "description": "期货合约代码，使用裸代码或带完整交易所后缀，不区分大小写，如 A2609、A2609.DCE；CZCE 真实合约必须使用四位年份代码",
             "maxLength": 4096,
             "type": "string"
           },
@@ -3071,15 +3268,9 @@
             "description": "单个交易日 YYYYMMDD",
             "minimum": 1,
             "type": "integer"
-          },
-          "ts_code": {
-            "maxLength": 4096,
-            "type": "string"
           }
         },
-        "required": [
-          "exchange"
-        ],
+        "required": [],
         "additionalProperties": false,
         "oneOf": [
           {
@@ -3134,7 +3325,7 @@
     {
       "name": "ft_v1_futures_fut_settle",
       "title": "期货每日结算参数",
-      "description": "查询指定交易所的期货每日结算参数，包括结算价、手续费、交割费和保证金率。`exchange` 必填；必须传单个 `trade_date`，或同时传 `start_date`/`end_date`，两种日期模式不能混用，`start_date`/`end_date` 间隔不能超过 31 天（超出返回参数错误）。支持按合约过滤及分页。",
+      "description": "查询指定交易所的期货每日结算参数，包括结算价、手续费、交割费和保证金率。传入 `futures_code` 时可省略 `exchange`；不传 `futures_code` 时 `exchange` 必填；必须传单个 `trade_date`，或同时传 `start_date`/`end_date`，两种日期模式不能混用，`start_date`/`end_date` 间隔不能超过 31 天（超出返回参数错误）。支持按合约过滤及分页。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3145,6 +3336,11 @@
           },
           "exchange": {
             "description": "交易所代码：SHFE/SHF、INE、CZCE/ZCE、CFFEX/CFX、DCE、GFEX/GFE",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "futures_code": {
+            "description": "期货合约代码，使用裸代码或带完整交易所后缀，不区分大小写，如 A2609、A2609.DCE；CZCE 真实合约必须使用四位年份代码",
             "maxLength": 4096,
             "type": "string"
           },
@@ -3165,16 +3361,9 @@
             "description": "单个交易日 YYYYMMDD",
             "minimum": 1,
             "type": "integer"
-          },
-          "ts_code": {
-            "description": "期货合约代码，例如 A2609.DCE",
-            "maxLength": 4096,
-            "type": "string"
           }
         },
-        "required": [
-          "exchange"
-        ],
+        "required": [],
         "additionalProperties": false,
         "oneOf": [
           {
@@ -3315,7 +3504,7 @@
     {
       "name": "ft_v1_futures_futures_base_data",
       "title": "中国期货基础数据",
-      "description": "分页查询指定交易日的期货合约要素（交易单位、最小变动价位、保证金、合约乘数、上市日、最后交易日等）。不传 `trade_date` 默认前一交易日（CST），可按标准合约全码 `symbol` 过滤；支持分页获取该日完整列表。",
+      "description": "分页查询指定交易日的期货合约要素（交易单位、最小变动价位、保证金、合约乘数、上市日、最后交易日等）。不传 `trade_date` 默认前一交易日（CST），可按裸合约代码 `symbol` 过滤；支持分页获取该日完整列表。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3330,7 +3519,7 @@
             "type": "integer"
           },
           "symbol": {
-            "description": "标准合约全码如 A2605.DCE；大小写不敏感；不传或空表示该日全部",
+            "description": "裸合约代码如 CU2609，也可带完整交易所后缀；不区分大小写；CZCE 真实合约必须使用四位年份代码（如 AP2612）；不传或空表示该日全部",
             "maxLength": 4096,
             "type": "string"
           },
@@ -3347,7 +3536,7 @@
     {
       "name": "ft_v1_futures_futures_lists",
       "title": "中国期货列表",
-      "description": "查询指定交易日的期货合约列表（合约代码、交易所、品种、中文名称、合约类型）。不传 `trade_date` 默认前一交易日（CST），返回该日完整列表，不分页。",
+      "description": "查询指定交易日的期货合约列表（合约代码、交易所、品种、中文名称、合约类型）。不传 `trade_date` 默认前一交易日（CST），返回该日完整列表，不分页。响应 `symbol` 为不带交易所后缀的裸代码，大小写沿用官网口径。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3364,7 +3553,7 @@
     {
       "name": "ft_v1_futures_kline",
       "title": "期货合约历史K线",
-      "description": "查询单个期货合约的历史周期 K 线（日/周/月/季，周/月/季由历史日 K 聚合），含开高低收、成交量额、成交均价、持仓量，结果按时间升序；`dominant_contract`、`forward_factor`、`backward_factor` 字段当前返回 null。提示：`symbol` 必填且仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所），如 A2605.DCE、CU2607.SHFE；`interval` 默认 daily；`start`/`end` 为毫秒时间戳，`end` 不能单独传入，同时传入时查询范围不能超过 12 个自然月；不传区间时返回最新数据，`limit` 默认 500。",
+      "description": "查询单个期货合约的历史周期 K 线（日/周/月/季，周/月/季由历史日 K 聚合），含开高低收、成交量额、成交均价、持仓量，结果按时间升序；`dominant_contract`、`forward_factor`、`backward_factor` 字段当前返回 null。提示：`symbol` 必填，合约代码使用裸代码或带完整交易所后缀，请求不区分大小写，如 A2605、CU2607、A2605.DCE；CZCE 真实合约必须使用四位年份代码（如 AP2612）；`interval` 默认 daily；`start`/`end` 为毫秒时间戳，`end` 不能单独传入，同时传入时查询范围不能超过 12 个自然月；不传区间时返回最新数据，`limit` 默认 500。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3398,11 +3587,11 @@
             "type": "integer"
           },
           "symbol": {
-            "description": "期货合约代码，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所），如 A2605.DCE",
+            "description": "期货合约代码，使用裸代码或带完整交易所后缀，不区分大小写；CZCE 真实合约必须使用四位年份代码",
             "examples": [
-              "A2605.DCE",
-              "CU2607.SHFE",
-              "IF2609.CFFEX"
+              "A2605",
+              "CU2607",
+              "A2605.DCE"
             ],
             "maxLength": 4096,
             "type": "string"
@@ -3697,7 +3886,7 @@
     {
       "name": "ft_v1_hk_stk_ah_comparison",
       "title": "AH股对比",
-      "description": "查询 AH 股比价分页数据。支持按 `hk_code`（港股）/`ts_code`（A 股）+ 单日或日期区间过滤，返回每对 A/H 标的的历史比价记录：含双方名称/收盘价/涨跌幅、A/H 比价（= A 股收盘价 / 港股收盘价）、A/H 溢价率（=（A/H − 1）× 100）。默认 `page=1`、`page_size=50`，`page_size` 超过 1000 按 1000 处理。提示：`hk_code` 支持 `700` 或 `00700.HK`；`ts_code` 需 `xxxxxx.SH/SZ/BJ` 后缀格式；`page_size` 超过 1000 按 1000 处理。",
+      "description": "查询 AH 股比价分页数据。支持按 `hk_code`（港股）/`stock_code`（A 股）+ 单日或日期区间过滤，返回每对 A/H 标的的历史比价记录：含双方名称/收盘价/涨跌幅、A/H 比价（= A 股收盘价 / 港股收盘价）、A/H 溢价率（=（A/H − 1）× 100）。默认 `page=1`、`page_size=50`，`page_size` 超过 1000 按 1000 处理。提示：`hk_code` 支持 `700` 或 `00700.HK`；`stock_code` 需 `xxxxxx.SH/SZ/BJ` 后缀格式；`page_size` 超过 1000 按 1000 处理。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3726,15 +3915,15 @@
             "minimum": 1,
             "type": "integer"
           },
+          "stock_code": {
+            "description": "A 股股票代码，格式 `xxxxxx.SH/SZ/BJ`",
+            "maxLength": 4096,
+            "type": "string"
+          },
           "trade_date": {
             "description": "交易日期 YYYYMMDD",
             "minimum": 1,
             "type": "integer"
-          },
-          "ts_code": {
-            "description": "A 股股票代码，格式 `xxxxxx.SH/SZ/BJ`",
-            "maxLength": 4096,
-            "type": "string"
           }
         },
         "required": [],
@@ -4349,6 +4538,74 @@
       }
     },
     {
+      "name": "ft_v1_limit_ladder_daily",
+      "title": "连板天梯明细",
+      "description": "查询指定交易日沪深 A 股的连板天梯明细，分页返回，每日 23:00 更新，数据自 2024-01-02 起。每条记录含封板状态、连续涨停板数、近 20 日涨停天数、行情指标、盘中封板/开板次数、封单金额及上市停牌信息。`trade_date` 必填，格式 YYYYMMDD 或 YYYY-MM-DD，不得早于 20240102、不得晚于当前日期；`stock_code` 可选，六位代码可带 .SH、.SZ 后缀；`status` 可选 limit_up、broken、normal；`include_st`、`include_new` 默认 true；`sort` 可选 boards_desc（默认）、seal_amount_desc、stock_code_asc；`page` 默认 1，`page_size` 默认 50、范围 1 至 200。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "include_new": {
+            "description": "是否包含新股，可选，默认 true",
+            "type": "boolean"
+          },
+          "include_st": {
+            "description": "是否包含 ST 股票，可选，默认 true",
+            "type": "boolean"
+          },
+          "page": {
+            "description": "页码，可选，从 1 开始，默认 1；小于 1 按 1 处理",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，可选，默认 50，范围 1 至 200；超过 200 按 200 处理",
+            "type": "integer"
+          },
+          "sort": {
+            "description": "排序方式，可选，boards_desc（按连板数降序，默认）、seal_amount_desc（按封板金额降序）、stock_code_asc（按股票代码升序）",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "status": {
+            "description": "状态筛选，可选，limit_up、broken、normal；不传返回三态全量",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "stock_code": {
+            "description": "股票代码，可选，六位代码，可带 .SH、.SZ 后缀",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "trade_date": {
+            "description": "交易日期，必填，格式 YYYYMMDD，兼容 YYYY-MM-DD；不得早于 20240102、不得晚于当前日期",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v1_limit_ladder_summary",
+      "title": "连板天梯汇总",
+      "description": "查询日期范围内每个已发布交易日的连板天梯汇总，按交易日升序返回，不分页，每日 23:00 更新，数据自 2024-01-02 起。每条记录含收盘封板数、炸板数与炸板率、封板板位分布、最高板及对应股票、昨日各板位晋级统计、昨日封板及高板股票的今日表现。`start_date`、`end_date` 必填，格式 YYYYMMDD 或 YYYY-MM-DD，均不得早于 20240102，`end_date` 不早于 `start_date` 且不晚于当前日期；建议单次区间不超过 366 个自然日。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "description": "结束交易日期，必填，格式 YYYYMMDD，兼容 YYYY-MM-DD；不早于 start_date、不晚于当前日期",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "start_date": {
+            "description": "起始交易日期，必填，格式 YYYYMMDD，兼容 YYYY-MM-DD；不得早于 20240102",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "ft_v1_limit_list",
       "title": "涨跌停股票池",
       "description": "查询涨跌停池，按类型返回当日曾涨停、跌停或炸板股票；可选交易日期查询历史快照。支持分页，`page_size` 最大 100，按页可完整获取结果。",
@@ -4417,6 +4674,22 @@
           }
         },
         "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v1_market_sentiment",
+      "title": "市场情绪",
+      "description": "查询指定交易日的市场情绪汇总，单个交易日返回一行数据。包含涨停/跌停家数、最高连板高度、1 至 5 板及以上板位分布、2 板/3 板/最高板晋级率、破板率，以及昨日涨停/连板/破板股票在当日的平均涨跌幅。`trade_date` 必填，格式 YYYYMMDD，兼容 YYYY-MM-DD，最早 20240102；非交易日、未来日期、早于 20240102 或当日数据尚未生成时返回成功且 data 为 null；响应中的 `trade_date` 为 YYYYMMDD。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "trade_date": {
+            "description": "交易日期，必填，格式 YYYYMMDD，兼容 YYYY-MM-DD，如 20261203；最早 20240102",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
         "additionalProperties": false
       }
     },
@@ -4548,7 +4821,7 @@
             "maximum": 4294967295,
             "type": "integer"
           },
-          "sec_code": {
+          "stock_code": {
             "maxLength": 4096,
             "type": "string"
           }
@@ -5517,6 +5790,51 @@
       }
     },
     {
+      "name": "ft_v1_sw_index_daily_quotes",
+      "title": "申万指数日行情",
+      "description": "查询申万指数日行情，支持单指数历史序列、单日全市场截面与按指数分类过滤；记录含指数代码、名称、分类、行业层级、交易日、开高低收指数、成交量额、涨跌幅、换手率、市盈率、市净率、均价、成交额占比、流通市值与股息率，按交易日和指数代码升序排列。提示：`trade_date` 与 `start_date`/`end_date` 二选一，区间查询必须同时提供 `start_date` 与 `end_date`，起始日期不能晚于结束日期；日期格式 `YYYYMMDD`；`index_code` 可传原始代码或带 `.SI` 后缀（如 801001、801001.SI），后缀不区分大小写；`index_type` 支持一级行业、二级行业、三级行业、市场表征、风格指数、量化策略、新三板、大类风格，空串视同未传；数值字段以字符串返回，`volume` 单位为亿股、`amount` 单位为亿元，`pct_change`/`turnover_rate`/`amount_ratio`/`dividend_yield` 为百分比，`pe`/`pb` 为倍，`float_mv`/`avg_float_mv` 为亿元；分页缺省 1/50，`page_size` 最大 200，超出返回参数错误，超出末页返回空记录。数据自 1999-12-30 起，交易日 22:30 后更新。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "description": "截止日期，格式 YYYYMMDD，包含当天；区间查询时必须与 start_date 同时提供",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "index_code": {
+            "description": "申万指数代码，可传原始代码或 .SI 后缀形式，如 801001、801001.SI",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "index_type": {
+            "description": "指数分类，支持一级行业、二级行业、三级行业、市场表征、风格指数、量化策略、新三板、大类风格；空串视同未传",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "page": {
+            "description": "页码，从 1 开始，默认 1；超出末页返回空记录",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，默认 50；取值 1 到 200，超出范围返回参数错误",
+            "type": "integer"
+          },
+          "start_date": {
+            "description": "起始日期，格式 YYYYMMDD，包含当天；区间查询时必须与 end_date 同时提供",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "trade_date": {
+            "description": "单个交易日，格式 YYYYMMDD；与 start_date/end_date 二选一",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "ft_v1_sw_index_history_minutes",
       "title": "市场数据 v1：sw-index/history-minutes",
       "description": "查询指定申万指数在日期区间内的 1 分钟 K 线，返回开高低收、成交量和成交额。每日数据时段为 09:30~14:57，收盘集合竞价时段无数据；`high`/`low` 为截至该分钟的当日累计最高/最低，非该分钟自身极值。",
@@ -5670,6 +5988,11 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "board_code": {
+            "description": "TDX 板块代码，精确匹配",
+            "maxLength": 4096,
+            "type": "string"
+          },
           "board_name": {
             "maxLength": 4096,
             "type": "string"
@@ -5710,10 +6033,6 @@
             "description": "起始日期，格式 YYYYMMDD",
             "maxLength": 4096,
             "type": "string"
-          },
-          "ts_code": {
-            "maxLength": 4096,
-            "type": "string"
           }
         },
         "required": [
@@ -5743,6 +6062,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "index_code": {
+            "description": "TDX 板块指数代码，精确匹配",
+            "maxLength": 4096,
+            "type": "string"
+          },
           "market": {
             "maximum": 255,
             "minimum": 0,
@@ -5760,10 +6084,6 @@
             "maximum": 1000,
             "minimum": 1,
             "type": "integer"
-          },
-          "ts_code": {
-            "maxLength": 4096,
-            "type": "string"
           }
         },
         "required": [],
@@ -5777,6 +6097,11 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "board_code": {
+            "description": "TDX 板块代码，精确匹配",
+            "maxLength": 4096,
+            "type": "string"
+          },
           "board_name": {
             "maxLength": 4096,
             "type": "string"
@@ -5789,14 +6114,6 @@
             "maximum": 255,
             "minimum": 0,
             "type": "integer"
-          },
-          "con_code": {
-            "maxLength": 4096,
-            "type": "string"
-          },
-          "con_name": {
-            "maxLength": 4096,
-            "type": "string"
           },
           "market": {
             "maximum": 255,
@@ -5816,7 +6133,13 @@
             "minimum": 1,
             "type": "integer"
           },
-          "ts_code": {
+          "stock_code": {
+            "description": "成分证券代码，精确匹配",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "stock_name": {
+            "description": "成分证券名称，精确匹配",
             "maxLength": 4096,
             "type": "string"
           }
@@ -6688,7 +7011,7 @@
             "type": "integer"
           },
           "start_date": {
-            "description": "公告日期，格式 YYYYMMDD；仅支持单日查询",
+            "description": "公告日期，格式 YYYYMMDD；仅支持单日查询；传入 stock_code 时忽略",
             "maxLength": 4096,
             "type": "string"
           },
@@ -6863,7 +7186,7 @@
     {
       "name": "ft_v2_auction_results",
       "title": "集合竞价结果",
-      "description": "返回当日所有股票的盘前集合竞价结果（9:25 开盘集合竞价快照）：集合竞价开盘价/收盘价（最新价）、最高价、最低价、成交量、成交额、均价（vwap）。支持按 `ts_code` 单标的查询，或按 `trade_date` / `start_date`+`end_date` 区间查询。提示：支持 `ts_code`（单标的）、`trade_date`（单日）、`start_date`+`end_date`（区间）组合查询；`page_size` 上限 200。",
+      "description": "返回当日所有股票的盘前集合竞价结果（9:25 开盘集合竞价快照）：集合竞价开盘价/收盘价（最新价）、最高价、最低价、成交量、成交额、均价（vwap）。支持按 `stock_code` 单标的查询，或按 `trade_date` / `start_date`+`end_date` 区间查询。提示：支持 `stock_code`（单标的）、`trade_date`（单日）、`start_date`+`end_date`（区间）组合查询；`page_size` 上限 200。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6890,13 +7213,13 @@
             "maxLength": 4096,
             "type": "string"
           },
-          "trade_date": {
-            "description": "交易日，格式 YYYYMMDD",
+          "stock_code": {
+            "description": "股票代码，如 000001.XSHE",
             "maxLength": 4096,
             "type": "string"
           },
-          "ts_code": {
-            "description": "股票代码，如 000001.XSHE",
+          "trade_date": {
+            "description": "交易日，格式 YYYYMMDD",
             "maxLength": 4096,
             "type": "string"
           }
@@ -6906,9 +7229,83 @@
       }
     },
     {
+      "name": "ft_v2_auction_summary",
+      "title": "竞价汇总",
+      "description": "查询指定交易日的竞价汇总，单个交易日返回一行数据。包含当日集合竞价成交额、前一交易日集合竞价成交额、当日收盘涨跌家数、前一交易日收盘涨跌家数，以及前一交易日沪深 A 股成交额；金额单位为千元。`trade_date` 必填，格式 YYYYMMDD，兼容 YYYY-MM-DD，最早 20200102；非交易日、未来日期、早于 20200102 或当日数据尚未生成时返回成功且 data 为 null；当日基础行情未就绪时涨跌家数及前一交易日对比字段为 null。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "trade_date": {
+            "description": "交易日期，必填，格式 YYYYMMDD，兼容 YYYY-MM-DD，如 20261203；最早 20200102",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v2_board_capital_flow_minute",
+      "title": "板块历史分钟资金流",
+      "description": "查询板块历史分钟资金流，统计范围不包含北交所证券，返回按分钟升序排列的数组（非分页）。支持 1、5、15、30、60 分钟周期聚合，单次查询范围不超过 30 个北京时间自然日，历史数据于交易日 16:00 更新。每条记录含板块成分统计（周期结束时的成分股数量与匹配数量）、超大单、大单、中单、小单四档流入流出、主力净流入和四档合计净流入，金额以字符串返回以避免精度损失。提示：`board_code` 采用 BK 加四位数字格式，如 BK0804；`since_ts_millis` 与 `until_ts_millis` 必须同时提供，包含边界，`since_ts_millis` 不能晚于 `until_ts_millis`；`mode` 省略时按 cumulative 取周期末累计快照，`delta` 汇总周期内分钟增量；`interval_value` 省略时默认 1；动态板块暂不支持，返回空数组；`limit` 省略时返回范围内全部聚合记录，提供时取值 1 至 1000，返回最新 N 条；板块接口只返回 net_inflow_main 和 net_inflow，不单独返回超大单、大单净流入。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "board_code": {
+            "description": "板块代码，采用 BK 加四位数字格式，如 BK0804；统计不包含北交所证券",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "interval_value": {
+            "description": "分钟周期，支持 1、5、15、30、60；省略时默认 1；多分钟周期按交易时段聚合，不跨午休",
+            "enum": [
+              1,
+              5,
+              15,
+              30,
+              60
+            ],
+            "minimum": 1,
+            "type": "integer"
+          },
+          "limit": {
+            "description": "返回最新 N 条聚合记录，取值 1 至 1000；省略时返回范围内全部记录",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "description": "查询口径，可选 cumulative、delta；省略时默认 cumulative（周期末累计快照），delta 汇总周期内分钟增量",
+            "enum": [
+              "cumulative",
+              "delta"
+            ],
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "since_ts_millis": {
+            "description": "开始时间戳，Unix 毫秒，包含边界",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "until_ts_millis": {
+            "description": "结束时间戳，Unix 毫秒，包含边界",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "board_code",
+          "since_ts_millis",
+          "until_ts_millis"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "ft_v2_convertible_bond_candlesticks_batch",
       "title": "批量可转债历史K线",
-      "description": "批量获取可转债历史日、周、月或年 K 线，不包含当日盘中实时行情。`symbols`、`interval_unit`、`since_ts_millis`、`until_ts_millis` 必填，单次最多 20 只，时间范围最多 12 个自然月；代码必须带市场后缀（.SH/.SZ 或 .XSHG/.XSHE，如 113042.SH、123107.SZ），裸代码返回参数错误；结果为逐根 K 线记录，每条带 `symbol` 字段，同一标的的记录按时间升序，`limit` 保留最新若干根，无行情标的不产生记录。",
+      "description": "批量获取可转债历史日、周、月或年 K 线，不包含当日盘中实时行情。`symbols`、`interval_unit`、`until_ts_millis` 必填，`since_ts_millis` 省略时返回 until 之前最近 `limit` 根，单次最多 20 只，时间范围最多 12 个自然月；代码必须带市场后缀（.SH/.SZ 或 .XSHG/.XSHE，如 113042.SH、123107.SZ），裸代码返回参数错误；结果为逐根 K 线记录，每条带 `symbol` 字段，同一标的的记录按时间升序，`limit` 保留最新若干根，无行情标的不产生记录。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6950,7 +7347,7 @@
             "type": "integer"
           },
           "since_ts_millis": {
-            "description": "开始时间戳（毫秒），必填",
+            "description": "开始时间戳（毫秒）；省略时返回 until 之前最近 limit 根",
             "minimum": 0,
             "type": "integer"
           },
@@ -6972,7 +7369,6 @@
         "required": [
           "symbols",
           "interval_unit",
-          "since_ts_millis",
           "until_ts_millis"
         ],
         "additionalProperties": false
@@ -6981,7 +7377,7 @@
     {
       "name": "ft_v2_convertible_bond_minute_candlesticks",
       "title": "可转债历史分钟K线",
-      "description": "获取单只或批量可转债的历史分钟 K 线。必须且只能提供 `symbol` 或 `symbols`；`since_ts_millis`、`until_ts_millis` 必填，最多覆盖 30 个北京时间自然日。`interval_value` 仅支持 1、5、15，默认 1；`limit` 为每只标的保留的最新 K 线条数，范围 1～1000；批量最多 20 只。",
+      "description": "获取单只或批量可转债的历史分钟 K 线。必须且只能提供 `symbol` 或 `symbols`；`until_ts_millis` 必填，`since_ts_millis` 省略时返回 until 之前最近 `limit` 根，最多覆盖 30 个北京时间自然日。`interval_value` 仅支持 1、5、15，默认 1；`limit` 为每只标的保留的最新 K 线条数，范围 1～1000；批量最多 20 只。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7002,7 +7398,7 @@
             "type": "integer"
           },
           "since_ts_millis": {
-            "description": "开始时间戳（毫秒），必填",
+            "description": "开始时间戳（毫秒）；省略时返回 until 之前最近 limit 根",
             "minimum": 0,
             "type": "integer"
           },
@@ -7027,7 +7423,6 @@
           }
         },
         "required": [
-          "since_ts_millis",
           "until_ts_millis"
         ],
         "additionalProperties": false,
@@ -7239,6 +7634,7 @@
             "type": "integer"
           },
           "since_ts_millis": {
+            "description": "开始时间戳（毫秒）；省略时返回 until 之前最近 limit 根",
             "minimum": 0,
             "type": "integer"
           },
@@ -7293,6 +7689,7 @@
             "type": "integer"
           },
           "since_ts_millis": {
+            "description": "开始时间戳（毫秒）；省略时返回 until 之前最近 limit 根",
             "minimum": 0,
             "type": "integer"
           },
@@ -7312,7 +7709,6 @@
         },
         "required": [
           "symbols",
-          "since_ts_millis",
           "until_ts_millis"
         ],
         "additionalProperties": false
@@ -7644,7 +8040,7 @@
     {
       "name": "ft_v2_futures_kline_batch",
       "title": "批量期货合约历史K线",
-      "description": "批量查询多个期货合约的历史周期 K 线（日/周/月/季，周/月/季由历史日 K 聚合），含开高低收、成交量额、成交均价、持仓量，结果为逐根 K 线记录，每个合约的记录按时间升序，无行情合约不产生记录。提示：`symbols` 必填且单次最多 20 个，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所）；`interval` 默认 daily；`start`/`end` 为毫秒时间戳闭区间，`end` 不能单独传入，同时传入时查询范围不能超过 12 个自然月；不传区间时返回每个合约最新数据，`limit` 每合约默认 500，0 按 1 处理。",
+      "description": "批量查询多个期货合约的历史周期 K 线（日/周/月/季，周/月/季由历史日 K 聚合），含开高低收、成交量额、成交均价、持仓量，结果为逐根 K 线记录，每个合约的记录按时间升序，无行情合约不产生记录。提示：`symbols` 必填且单次最多 20 个，合约代码使用裸代码或带完整交易所后缀，请求不区分大小写，如 A2611、M2611、A2611.DCE；CZCE 真实合约必须使用四位年份代码（如 AP2612）；`interval` 默认 daily；`start`/`end` 为毫秒时间戳闭区间，`end` 不能单独传入，同时传入时查询范围不能超过 12 个自然月；不传区间时返回每个合约最新数据，`limit` 每合约默认 500，0 按 1 处理。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7673,12 +8069,12 @@
             "type": "integer"
           },
           "start": {
-            "description": "起始时间戳（毫秒）；与 end 同时使用，范围不能超过 12 个自然月",
+            "description": "起始时间戳（毫秒）；可单独传入，与 end 同时使用时范围不能超过 12 个自然月",
             "minimum": 0,
             "type": "integer"
           },
           "symbols": {
-            "description": "期货合约代码列表，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所），如 [\"A2611.DCE\",\"M2611.DCE\"]；单次最多 20 个",
+            "description": "期货合约代码列表，使用裸代码或带完整交易所后缀，不区分大小写，如 [\"A2611\",\"M2611\"]；CZCE 真实合约必须使用四位年份代码；单次最多 20 个",
             "items": {
               "maxLength": 256,
               "type": "string"
@@ -7696,7 +8092,7 @@
     {
       "name": "ft_v2_futures_minutes",
       "title": "期货历史分钟K线",
-      "description": "查询期货合约的历史分钟 K 线，支持 1/5/15/30/60 分钟周期，不返回实时分钟数据。提示：`symbol` 与 `symbols` 二选一，批量单次最多 20 个合约，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所）；`start`/`end` 必填，为毫秒时间戳闭区间，跨度不能超过 3 天（72 小时）；当日数据需在北京时间 16:30 后可查；`interval` 默认 1min；`limit` 缺省 500，范围 1~1000；每个合约的记录按时间升序。",
+      "description": "查询期货合约的历史分钟 K 线，支持 1/5/15/30/60 分钟周期，不返回实时分钟数据。提示：`symbol` 与 `symbols` 二选一，批量单次最多 20 个合约，合约代码使用裸代码或带完整交易所后缀，请求不区分大小写，如 A2605、CU2607、A2605.DCE；CZCE 真实合约必须使用四位年份代码（如 AP2612）；`start`/`end` 必填，为毫秒时间戳闭区间，跨度不能超过 3 天（72 小时）；当日数据需在北京时间 16:30 后可查；`interval` 默认 1min；`limit` 缺省 500，范围 1~1000；每个合约的记录按时间升序。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7731,17 +8127,17 @@
             "type": "integer"
           },
           "symbol": {
-            "description": "单个期货合约代码，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所），如 A2605.DCE；与 symbols 二选一",
+            "description": "单个期货合约代码，使用裸代码或带完整交易所后缀，不区分大小写；CZCE 真实合约必须使用四位年份代码；与 symbols 二选一",
             "examples": [
-              "A2605.DCE",
-              "CU2607.SHF",
-              "IF2609.CFE"
+              "A2605",
+              "CU2607",
+              "IF2609"
             ],
             "maxLength": 4096,
             "type": "string"
           },
           "symbols": {
-            "description": "期货合约代码列表，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所）；单次最多 20 个；与 symbol 二选一",
+            "description": "期货合约代码列表，使用裸代码或带完整交易所后缀，不区分大小写；CZCE 真实合约必须使用四位年份代码；单次最多 20 个；与 symbol 二选一",
             "items": {
               "maxLength": 256,
               "type": "string"
@@ -7754,25 +8150,50 @@
           "start",
           "end"
         ],
-        "additionalProperties": false,
-        "anyOf": [
-          {
-            "properties": {
-              "symbol": {}
-            },
-            "required": [
-              "symbol"
-            ]
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v2_futures_minutes_single",
+      "title": "期货历史分钟K线（单合约）",
+      "description": "查询单个期货合约的历史分钟 K 线，支持 1/5/15/30/60 分钟周期，不返回实时分钟数据。提示：只接受 `symbol`，传入 `symbols` 返回参数错误；合约代码使用裸代码或带完整交易所后缀，请求不区分大小写，如 A2701、ag2701、A2701.DCE；CZCE 真实合约必须使用四位年份代码（如 AP2612）；`start`/`end` 必填，为毫秒时间戳闭区间，跨度不能超过 72 小时；`interval` 默认 1min，支持 1min、1m、5min、5m、15min、15m、30min、30m、60min、1h；`limit` 缺省 500，范围 1~10000；当前北京时间日期的数据在当日 16:30 前不可查询；结果按时间升序。数据自 2023-07 起，交易日 16:30 后更新。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "end": {
+            "description": "结束时间戳（毫秒），必填；须不早于 start",
+            "minimum": 0,
+            "type": "integer"
           },
-          {
-            "properties": {
-              "symbols": {}
-            },
-            "required": [
-              "symbols"
-            ]
+          "interval": {
+            "description": "分钟周期，默认 1min；支持 1min、1m、5min、5m、15min、15m、30min、30m、60min、1h",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "limit": {
+            "description": "返回的最新 K 线条数；缺省 500，范围 1~10000",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "start": {
+            "description": "起始时间戳（毫秒），必填；与 end 相差不能超过 72 小时",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "symbol": {
+            "description": "单个期货合约代码，必填；裸代码或带完整交易所后缀，不区分大小写；CZCE 真实合约必须使用四位年份代码",
+            "examples": [
+              "A2701",
+              "ag2701",
+              "AP2612"
+            ],
+            "maxLength": 4096,
+            "type": "string"
           }
-        ]
+        },
+        "required": [],
+        "additionalProperties": false
       }
     },
     {
@@ -7990,6 +8411,7 @@
             "type": "integer"
           },
           "since_ts_millis": {
+            "description": "开始时间戳（毫秒）；省略时返回 until 之前最近 limit 根",
             "minimum": 0,
             "type": "integer"
           },
@@ -8044,6 +8466,7 @@
             "type": "integer"
           },
           "since_ts_millis": {
+            "description": "开始时间戳（毫秒）；省略时返回 until 之前最近 limit 根",
             "minimum": 0,
             "type": "integer"
           },
@@ -8063,7 +8486,6 @@
         },
         "required": [
           "symbols",
-          "since_ts_millis",
           "until_ts_millis"
         ],
         "additionalProperties": false
@@ -8173,7 +8595,7 @@
     {
       "name": "ft_v2_market_distribution_intraday",
       "title": "市场数据 v2：market-distribution-intraday",
-      "description": "查询当日全 A 股市场涨跌停数量的逐分钟分布，按 overall、沪市、深市和北交所分别返回。",
+      "description": "查询当日全 A 股市场涨跌停数量的逐分钟分布。每次返回按分钟排列的记录数组，每条含 `ts_millis`、全市场 `up_limited`/`down_limited`，以及 `xshg`、`xshe`、`bjse` 三个分市场对象（各含 `up_limited`/`down_limited`）；无入参、无分页。",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -8365,7 +8787,7 @@
         "type": "object",
         "properties": {
           "end_date": {
-            "description": "结束日期，格式 YYYYMMDD；省略时使用 start_date",
+            "description": "结束日期，格式 YYYYMMDD；省略时使用 start_date；传入 stock_code 时忽略",
             "maxLength": 4096,
             "type": "string"
           },
@@ -8381,7 +8803,7 @@
             "type": "integer"
           },
           "start_date": {
-            "description": "起始日期，格式 YYYYMMDD；日期区间最多 3 天",
+            "description": "起始日期，格式 YYYYMMDD；日期区间最多 3 天；传入 stock_code 时忽略",
             "maxLength": 4096,
             "type": "string"
           },
@@ -8614,7 +9036,7 @@
             "maxLength": 4096,
             "type": "string"
           },
-          "ts_code": {
+          "stock_code": {
             "description": "证券代码",
             "maxLength": 4096,
             "type": "string"
@@ -8627,7 +9049,7 @@
     {
       "name": "ft_v2_stk_premarket",
       "title": "盘前数据",
-      "description": "每日股本（盘前）数据接口。支持多种查询模式：① 按 `trade_date` 查单日全市场；② 按 `ts_code` + `start_date`/`end_date` 查单票历史区间。返回每个标的每个交易日的总股本、A 股流通股本、昨收、涨跌停价、价格（当日为预测开盘价、历史为收盘价）及据此计算的总市值与流通市值。提示：`ts_code` 支持 `000001.SZ` / `600519.SH` 等格式；`page` 默认 1，`page_size` 默认 50、最大 500。",
+      "description": "每日股本（盘前）数据接口。支持多种查询模式：① 按 `trade_date` 查单日全市场；② 按 `stock_code` + `start_date`/`end_date` 查单票历史区间；只传 `stock_code` 不传日期时返回该标的最新交易日 1 条。返回每个标的每个交易日的总股本、A 股流通股本、昨收、涨跌停价、价格（当日为预测开盘价、历史为收盘价）及据此计算的总市值与流通市值。提示：`stock_code` 支持 `000001.SZ` / `600519.SH` 等格式，北交所代码为 `92xxxx`（如 `920002.BJ`），旧 `43xxxx`/`83xxxx` 返回空；`trade_date` 与 `start_date`/`end_date` 互斥，区间必须与 `stock_code` 同时提供且成对；历史数据起点为 2022-01-04，更早的起始日会被截断；非交易日按 `trade_date` 查询返回空结果；`page` 默认 1，`page_size` 默认 50、最大 500，长区间需翻页取全。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -8650,19 +9072,19 @@
             "type": "integer"
           },
           "start_date": {
-            "description": "单票历史区间起始日 YYYYMMDD（需配 ts_code）",
+            "description": "单票历史区间起始日 YYYYMMDD（需配 stock_code）",
             "minimum": 1,
             "type": "integer"
+          },
+          "stock_code": {
+            "description": "股票代码，如 000001.SZ / 600519.SH",
+            "maxLength": 4096,
+            "type": "string"
           },
           "trade_date": {
             "description": "交易日 YYYYMMDD，查单日全市场时使用",
             "minimum": 1,
             "type": "integer"
-          },
-          "ts_code": {
-            "description": "股票代码，如 000001.SZ / 600519.SH",
-            "maxLength": 4096,
-            "type": "string"
           }
         },
         "required": [],
@@ -8699,13 +9121,13 @@
             "maxLength": 4096,
             "type": "string"
           },
-          "trade_date": {
-            "description": "单日日期，格式 YYYYMMDD",
+          "stock_code": {
+            "description": "股票代码",
             "maxLength": 4096,
             "type": "string"
           },
-          "ts_code": {
-            "description": "股票代码",
+          "trade_date": {
+            "description": "单日日期，格式 YYYYMMDD",
             "maxLength": 4096,
             "type": "string"
           }
@@ -8744,13 +9166,13 @@
             "maxLength": 4096,
             "type": "string"
           },
-          "trade_date": {
-            "description": "单日日期，格式 YYYYMMDD",
+          "stock_code": {
+            "description": "股票代码",
             "maxLength": 4096,
             "type": "string"
           },
-          "ts_code": {
-            "description": "股票代码",
+          "trade_date": {
+            "description": "单日日期，格式 YYYYMMDD",
             "maxLength": 4096,
             "type": "string"
           }
@@ -8825,6 +9247,64 @@
         "required": [
           "symbols",
           "interval_unit",
+          "until_ts_millis"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v2_stock_capital_flow_minute",
+      "title": "股票历史分钟资金流",
+      "description": "查询沪深 A 股及可转债的历史分钟资金流，不支持北交所代码，返回按分钟升序排列的数组（非分页）。支持 1、5、15、30、60 分钟周期聚合，单次查询范围不超过 30 个北京时间自然日，历史数据于交易日 16:00 更新。每条记录含超大单、大单、中单、小单四档流入流出、主力净流入和四档合计净流入，金额以字符串返回以避免精度损失。提示：`stock_code` 同时承载股票和可转债代码，仅支持沪深市场，支持 .SH、.SZ、.XSHG、.XSHE 后缀及六位裸码；`since_ts_millis` 与 `until_ts_millis` 必须同时提供，包含边界，`since_ts_millis` 不能晚于 `until_ts_millis`；`mode` 省略时按 cumulative 取周期末累计快照，`delta` 汇总周期内分钟增量；`interval_value` 省略时默认 1，多分钟周期按交易时段聚合、不跨午休；`limit` 省略时返回范围内全部聚合记录，提供时取值 1 至 1000，返回最新 N 条；查询范围内无数据或非交易日返回空数组。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interval_value": {
+            "description": "分钟周期，支持 1、5、15、30、60；省略时默认 1；多分钟周期按交易时段聚合，不跨午休",
+            "enum": [
+              1,
+              5,
+              15,
+              30,
+              60
+            ],
+            "minimum": 1,
+            "type": "integer"
+          },
+          "limit": {
+            "description": "返回最新 N 条聚合记录，取值 1 至 1000；省略时返回范围内全部记录",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "description": "查询口径，可选 cumulative、delta；省略时默认 cumulative（周期末累计快照），delta 汇总周期内分钟增量",
+            "enum": [
+              "cumulative",
+              "delta"
+            ],
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "since_ts_millis": {
+            "description": "开始时间戳，Unix 毫秒，包含边界",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stock_code": {
+            "description": "股票或可转债代码，仅支持沪深市场，如 600000.SH、000001.SZ、113049.SH、123223.SZ；支持 .SH、.SZ、.XSHG、.XSHE 后缀及六位裸码；北交所代码返回 HTTP 400",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "until_ts_millis": {
+            "description": "结束时间戳，Unix 毫秒，包含边界",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stock_code",
+          "since_ts_millis",
           "until_ts_millis"
         ],
         "additionalProperties": false
@@ -9015,6 +9495,7 @@
             "type": "integer"
           },
           "since_ts_millis": {
+            "description": "开始时间戳（毫秒）；省略时返回 until 之前最近 limit 根",
             "minimum": 0,
             "type": "integer"
           },
@@ -9069,6 +9550,7 @@
             "type": "integer"
           },
           "since_ts_millis": {
+            "description": "开始时间戳（毫秒）；省略时返回 until 之前最近 limit 根",
             "minimum": 0,
             "type": "integer"
           },
@@ -9088,7 +9570,6 @@
         },
         "required": [
           "symbols",
-          "since_ts_millis",
           "until_ts_millis"
         ],
         "additionalProperties": false
@@ -9097,12 +9578,17 @@
     {
       "name": "ft_v3_ashare_news_sentiment_factors",
       "title": "A股新闻情绪因子",
-      "description": "查询指定 A 股在日期区间内的新闻情绪预测因子，返回情绪指数、置信度、新闻数量和预测说明。",
+      "description": "查询指定 A 股的新闻情绪因子，结果按预测日升序排列。提示：`trade_code` 支持 `六位数字.SH/SZ/BJ`，也接受 `600000.XSHG`、`000001.XSHE`、`920001.BJSE`、`SH:600000` 和不带后缀的 `600000`，响应统一为 `六位数字.SH/SZ/BJ`；`date` 为单日预测日，与 `start_date`/`end_date` 互斥；`start_date` 与 `end_date` 必须成对传入，跨度不超过 31 天（含首尾）；`date` 与区间都不传时查询当天；日期格式 `YYYYMMDD`；数据自 20260417 起，预计当日凌晨 4 点前更新完成；非交易日返回空 `records`；仅返回当日有新闻覆盖的股票；分页缺省 1/50，`page_size` 最大 200；记录含 `prediction_date`、`trade_code`、`company_name`、`sentiment_index`（整数，-2 到 2）、`confidence`（整数，0 到 2）、`reasoning`（6 到 500 字）与 `price_context`。",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "date": {
+            "description": "单日预测日，格式 YYYYMMDD；与 start_date、end_date 互斥",
+            "maxLength": 4096,
+            "type": "string"
+          },
           "end_date": {
-            "description": "截止预测日",
+            "description": "截止预测日，格式 YYYYMMDD，包含该日；必须与 start_date 同时传入，跨度不超过 31 天",
             "maxLength": 4096,
             "type": "string"
           },
@@ -9120,11 +9606,12 @@
             "type": "integer"
           },
           "start_date": {
-            "description": "起始预测日",
+            "description": "起始预测日，格式 YYYYMMDD，包含该日；必须与 end_date 同时传入，跨度不超过 31 天",
             "maxLength": 4096,
             "type": "string"
           },
           "trade_code": {
+            "description": "A 股股票代码，支持 `六位数字.SH/SZ/BJ`、`600000.XSHG`、`000001.XSHE`、`920001.BJSE`、`SH:600000` 与不带后缀的 `600000`；响应统一为 `六位数字.SH/SZ/BJ`",
             "maxLength": 4096,
             "type": "string"
           }
@@ -9138,28 +9625,110 @@
     {
       "name": "ft_v3_ashare_rating_factor_snapshot",
       "title": "A股相关性 Top-K",
-      "description": "查询指定 A 股在快照日期对应的 Top-K 相关公司及相关性评分。",
+      "description": "查询 A 股相关性快照。传入 `trade_code` 时返回该股票的相关公司列表，不传时返回最新快照交易日全市场股票的相关公司列表；`trade_code` 支持 `六位数字.SH/SZ`、`600000.XSHG`、`000001.XSHE`、`SH:600000` 与不带后缀的 `600000`；`date` 省略时使用最新快照日，非交易日返回空 `records`；数据自 20251117 起，预计当日 23:30 前更新完成；`top_k` 为每只股票返回的相关公司数量，默认 10，范围 1 到 10；分页缺省 1/200，`page_size` 最大 500；响应为分页对象，`records` 含 `trade_code`、`snapshot_date`、`related_securities`（`trade_code`、`score` 0 到 10、`rank`、`corr` -1 到 1）；相关公司按评分降序、相关系数降序、代码升序排列；北交所代码返回空结果。",
       "inputSchema": {
         "type": "object",
         "properties": {
           "date": {
-            "description": "快照日期；不传时使用最新快照",
+            "description": "快照日期，格式 YYYYMMDD；不传时使用最新快照日，非交易日返回空结果",
             "maxLength": 4096,
             "type": "string"
           },
+          "page": {
+            "description": "页码，从 1 开始，默认 1；0 返回参数错误",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页返回的股票数，默认 200，范围 1 到 500，超出范围返回参数错误",
+            "type": "integer"
+          },
           "top_k": {
-            "maximum": 500,
-            "minimum": 1,
+            "description": "每只股票返回的相关公司数量，默认 10，范围 1 到 10，超出范围返回参数错误",
+            "minimum": 0,
             "type": "integer"
           },
           "trade_code": {
+            "description": "目标股票代码，支持 `六位数字.SH/SZ`、`600000.XSHG`、`000001.XSHE`、`SH:600000` 与不带后缀的 `600000`；省略时返回当日全市场；北交所代码返回空结果",
             "maxLength": 4096,
             "type": "string"
           }
         },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_industry_reports",
+      "title": "行业研报列表",
+      "description": "查询已完成解析入库的行业研报列表，按披露日期范围分页返回。每条记录含研报标识、标题、机构、评级原文、评级变动原文、分析师姓名、披露日期、原始 PDF 地址、解析包相对路径，以及申万一级、二级行业分类。`start_date`、`end_date` 必填，格式 YYYYMMDD，闭区间，跨度不超过一年；`sw_l1_code`、`sw_l2_code` 可选，六位行业代码；`page` 默认 1，`page_size` 默认 20、最大 200。响应中的 `download_url` 为 string 或 null，为 null 时该记录不可预览或下载；`rating_action` 为空字符串或纯空白时返回 null；传入未定义参数返回 HTTP 400。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "description": "披露日期闭区间终点，必填，格式 YYYYMMDD，与 start_date 跨度不超过一年",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "page": {
+            "description": "页码，可选，默认 1，最小 1",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，可选，默认 20，最大 200",
+            "type": "integer"
+          },
+          "start_date": {
+            "description": "披露日期闭区间起点，必填，格式 YYYYMMDD",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "sw_l1_code": {
+            "description": "申万一级行业代码，可选，六位数字",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "sw_l2_code": {
+            "description": "申万二级行业代码，可选，六位数字",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_industry_reports_download",
+      "title": "行业研报解析包",
+      "description": "返回行业研报解析包的公网下载信息（download_url、filename、content_type、curl 示例），不返回文件内容。download_url 来自 ft_v3_industry_reports 列表记录的解析包相对路径，原样传入。。下载须携带请求头 FTSHARE_API_KEY: <你的 API Key>；key 从 https://ftai.chat/me/profile 获取，建议先在环境中设置 FTSHARE_API_KEY 再执行示例命令。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "download_url": {
+            "description": "download_url 来自 ft_v3_industry_reports 列表记录的解析包相对路径，原样传入。",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
         "required": [
-          "trade_code"
+          "download_url"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_industry_reports_preview",
+      "title": "行业研报预览",
+      "description": "按列表返回的 `download_url` 查询单篇行业研报预览。`download_url` 必填，原样使用列表记录中的解析包相对路径；返回研报基本信息、摘要原文、正文预览、相关股票、原 PDF 页数、解析包大小与资源数量。记录或解析包不存在时返回 HTTP 404。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "download_url": {
+            "description": "必填，原样使用行业研报列表记录中的 download_url（解析包相对路径）",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
         "additionalProperties": false
       }
     },
@@ -9322,6 +9891,201 @@
       }
     },
     {
+      "name": "ft_v3_sector_knowledge_facts",
+      "title": "板块事实检索",
+      "description": "按板块、分类、发布时间、影响力、可靠性等条件检索板块事实，分页返回。提示：先调用板块知识检索选项获取 `fact_category` 与 `sort` 的合法取值，再调用板块描述列表获取标准板块名；`sector_name` 为精确匹配；`keyword` 只匹配 `title` 与 `content`，与 `keyword_expression` 互斥，二者任一存在时必须提供 `sector_name`；`keyword_expression` 支持 AND、OR 与括号；`sort` 支持 relevance、latest、influence，默认 relevance；`start_date`/`end_date` 按原始发布日期闭区间过滤；至少提供一个检索条件；`min_influence_score` / `min_reliability_score` 为 0 时不计为有效检索条件，单独传会返回参数错误；分页缺省 1/50，`page_size` 最大 200，`pages` 最多 1000。记录含 `sector_name`、`sector_type`、`market`、`title`、`content`、`url`、`published_date`、`fact_category`、`fact_tags`、`reliability_score`、`influence_score`。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "description": "原始发布日期上界，格式 YYYYMMDD",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "fact_category": {
+            "description": "板块事实分类，可重复传入；同维度多值为 OR",
+            "items": {
+              "maxLength": 256,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "keyword": {
+            "description": "关键词子串匹配 title 与 content，最长 200 字符；与 keyword_expression 互斥",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "keyword_expression": {
+            "description": "布尔表达式，支持 AND、OR 与括号，如 2026 AND (营收 OR 产能)，最长 2000 字符；与 keyword 互斥",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "market": {
+            "description": "市场，支持 CN、US、HK、KR、JP、global",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "min_influence_score": {
+            "description": "最低影响力，0 到 100",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min_reliability_score": {
+            "description": "最低可靠性，0 到 100",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "description": "页码，默认 1，最大 1000",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，默认 50，最大 200",
+            "type": "integer"
+          },
+          "sector_name": {
+            "description": "板块标准名称，精确匹配",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "sector_type": {
+            "description": "板块类型，支持 industry、concept、region、index_style、macro_asset",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "sort": {
+            "description": "排序方式，支持 relevance、latest、influence，默认 relevance",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "start_date": {
+            "description": "原始发布日期下界，格式 YYYYMMDD",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_sector_knowledge_insights",
+      "title": "板块洞察检索",
+      "description": "按板块、分类、生成时间、影响力、置信度等条件检索板块洞察，分页返回。提示：先调用板块知识检索选项获取 `insight_category` 与 `sort` 的合法取值，再调用板块描述列表获取标准板块名；`sector_name` 为精确匹配；`keyword` 只匹配 `title` 与 `summary`，与 `keyword_expression` 互斥，二者任一存在时必须提供 `sector_name`；使用 `min_confidence` 时也必须提供 `sector_name`；`keyword_expression` 支持 AND、OR 与括号；`sort` 支持 relevance、latest、influence、confidence，默认 relevance；`start_date`/`end_date` 按生成日期闭区间过滤；`confidence` 取值 0 到 1；至少提供一个检索条件；`min_influence_score` / `min_confidence` 为 0 时不计为有效检索条件，单独传会返回参数错误；分页缺省 1/50，`page_size` 最大 200，`pages` 最多 1000。记录含 `sector_name`、`sector_type`、`market`、`title`、`summary`、`insight_category`、`insight_tags`、`confidence`、`influence_score`、`entity`、`created_date`、`updated_date`。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "description": "板块洞察生成日期上界，格式 YYYYMMDD",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "insight_category": {
+            "description": "板块洞察分类，可重复传入；同维度多值为 OR",
+            "items": {
+              "maxLength": 256,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "keyword": {
+            "description": "关键词子串匹配 title 与 summary，最长 200 字符；与 keyword_expression 互斥",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "keyword_expression": {
+            "description": "布尔表达式，支持 AND、OR 与括号，如 2026 AND (产能 OR 库存)，最长 2000 字符；与 keyword 互斥",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "market": {
+            "description": "市场，支持 CN、US、HK、KR、JP、global",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "min_confidence": {
+            "description": "最低置信度，0 到 1；使用时应提供 sector_name",
+            "type": "number"
+          },
+          "min_influence_score": {
+            "description": "最低影响力，0 到 100",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "description": "页码，默认 1，最大 1000",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，默认 50，最大 200",
+            "type": "integer"
+          },
+          "sector_name": {
+            "description": "板块标准名称，精确匹配",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "sector_type": {
+            "description": "板块类型，支持 industry、concept、region、index_style、macro_asset",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "sort": {
+            "description": "排序方式，支持 relevance、latest、influence、confidence，默认 relevance",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "start_date": {
+            "description": "板块洞察生成日期下界，格式 YYYYMMDD",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_sector_knowledge_search_options",
+      "title": "板块知识检索选项",
+      "description": "返回板块事实与板块洞察的受控分类、关键词匹配方式，以及板块类型、市场与排序方式。提示：首次检索前先调用本接口，获取 `fact_category`、`insight_category`、`sector_type`、`market` 与 `sort` 的合法取值；关键词匹配为子串匹配；无输入参数。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_sector_knowledge_sectors",
+      "title": "板块描述列表",
+      "description": "返回板块标准名称、类型、市场与描述，支持按市场、板块类型和名称关键词筛选。提示：`name_keyword` 按标准名或别名查找候选，最多返回 10 个；响应中的 `sector_name` 为全局唯一标准名，可作为板块事实检索和板块洞察检索的精确匹配条件；不分页。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "market": {
+            "description": "市场过滤，支持 CN、US、HK、KR、JP、global",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "name_keyword": {
+            "description": "板块标准名或别名关键词，最长 100 字符；最多返回 10 个候选",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "sector_type": {
+            "description": "板块类型过滤，支持 industry、concept、region、index_style、macro_asset",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "ft_v3_semantic_search_news",
       "title": "新闻语义搜索",
       "description": "按语义查询相关新闻，支持按年份或时间范围缩小搜索范围。提示：`query` 必填；时间范围不能超过 3 天。",
@@ -9358,6 +10122,81 @@
         "required": [
           "query"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_stock_reports",
+      "title": "个股研报列表",
+      "description": "查询已完成解析入库的 A 股个股研报列表，按披露日期范围分页返回。每条记录含研报标识、标题、标的代码与名称、研究机构、评级原文、评级变动原文、分析师姓名、披露日期、原始 PDF 地址和解析包相对路径。`start_date`、`end_date` 必填，格式 YYYYMMDD，闭区间，`end_date` 不早于 `start_date` 且跨度不超过一年；`stock_code` 可选，支持裸六码及 .SH、.SZ、.BJ、.XSHG、.XSHE、.BJSE 后缀；`download_url` 可选，为解析包相对路径，按该值精确匹配；`page` 默认 1，`page_size` 默认 20、最大 200。响应中的 `download_url` 为 string 或 null，为 null 时该记录不可预览或下载；`rating_action` 为空字符串或纯空白时返回 null；传入未定义参数返回 HTTP 400。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "download_url": {
+            "description": "解析包地址，可选，按地址精确匹配",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "end_date": {
+            "description": "披露日期闭区间终点，必填，格式 YYYYMMDD，与 start_date 跨度不超过一年",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "page": {
+            "description": "页码，可选，默认 1，最小 1",
+            "type": "integer"
+          },
+          "page_size": {
+            "description": "每页条数，可选，默认 20，最大 200",
+            "type": "integer"
+          },
+          "start_date": {
+            "description": "披露日期闭区间起点，必填，格式 YYYYMMDD",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "stock_code": {
+            "description": "股票代码，可选；支持裸六码、.SH、.SZ、.BJ 或 .XSHG、.XSHE、.BJSE 后缀",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_stock_reports_download",
+      "title": "个股研报解析包",
+      "description": "返回个股研报解析包的公网下载信息（download_url、filename、content_type、curl 示例），不返回文件内容。download_url 来自 ft_v3_stock_reports 列表记录的解析包相对路径，原样传入。。下载须携带请求头 FTSHARE_API_KEY: <你的 API Key>；key 从 https://ftai.chat/me/profile 获取，建议先在环境中设置 FTSHARE_API_KEY 再执行示例命令。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "download_url": {
+            "description": "download_url 来自 ft_v3_stock_reports 列表记录的解析包相对路径，原样传入。",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "download_url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v3_stock_reports_preview",
+      "title": "个股研报预览",
+      "description": "按列表返回的 `download_url` 查询单篇个股研报预览。`download_url` 必填，原样使用列表记录中的解析包相对路径；返回研报基本信息、摘要原文、正文预览、原 PDF 页数、解析包大小与资源数量。记录或解析包不存在时返回 HTTP 404。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "download_url": {
+            "description": "必填，原样使用个股研报列表记录中的 download_url（解析包相对路径）",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
         "additionalProperties": false
       }
     },
@@ -9413,7 +10252,7 @@
     {
       "name": "ft_v3_supply_chain_company_supply_chain_companies",
       "title": "市场数据 v3：supply-chain/company-supply-chain-companies",
-      "description": "查询指定股票在上游或下游产业链中的相邻行业及候选公司。`direction` 必须为 `upstream` 或 `downstream`。",
+      "description": "查询指定股票在上游或下游产业链中的相邻行业及候选公司。`direction` 必须为 `upstream` 或 `downstream`。提示：`trade_code` 支持 `600000.SH`、`600000.XSHG`、`SH:600000`、`920982.BJ`、`BJ:920982` 等形式，裸 6 位代码会按市场规则识别；响应代码统一为 `代码.SH`/`代码.SZ`/`代码.BJ`。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -9514,7 +10353,7 @@
     {
       "name": "ft_v3_supply_chain_subsubindustry_companies",
       "title": "市场数据 v3：supply-chain/subsubindustry-companies",
-      "description": "查询指定子子行业的父行业及沪深 300、中证 1000 成分公司映射。",
+      "description": "查询指定子子行业的父行业及成分公司映射。返回 `subindustry_name`、`parent_industries`、`hs300_companies`、`csi1000_companies`、`companies` 与 `company_count`；`companies[]` 含 `company_name`、`trade_code`（代码.SH/SZ/BJ）、`index_memberships`、`company_aliases`、`source_subindustry_names`、`source_origins`。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -9545,6 +10384,52 @@
         },
         "required": [
           "subindustry_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v4_board_realtime_minute_capital_flow",
+      "title": "板块实时分钟资金流",
+      "description": "查询当前交易日板块实时 1 分钟资金流，统计范围不包含北交所证券，返回按分钟升序排列的数组（非分页）。每条记录含板块成分统计（成分股数量与匹配数量）、超大单、大单、中单、小单四档流入流出、主力净流入和四档合计净流入，金额以字符串返回以避免精度损失。提示：`board_code` 采用 BK 加四位数字格式，如 BK0804；`since_ts_millis` 与 `until_ts_millis` 必须同时提供且落在当前交易日内，包含边界，`since_ts_millis` 不能晚于 `until_ts_millis`；实时接口固定 1 分钟且不提供 `interval_value`；`mode` 省略时返回当前分钟累计快照，`delta` 返回当前分钟增量；动态板块暂不支持，返回空数组；`limit` 省略时返回全部记录，提供时取值 1 至 1000，返回最新 N 条，结果仍按分钟升序排列；板块接口只返回 net_inflow_main 和 net_inflow，不单独返回超大单、大单净流入。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "board_code": {
+            "description": "板块代码，采用 BK 加四位数字格式，如 BK0804；统计不包含北交所证券",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "limit": {
+            "description": "返回最新 N 条记录，取值 1 至 1000；省略时返回全部记录",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "description": "查询口径，可选 cumulative、delta；省略时默认 cumulative（当前分钟累计快照），delta 为当前分钟增量",
+            "enum": [
+              "cumulative",
+              "delta"
+            ],
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "since_ts_millis": {
+            "description": "当前交易日开始时间戳，Unix 毫秒，包含边界",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "until_ts_millis": {
+            "description": "当前交易日结束时间戳，Unix 毫秒，包含边界",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "board_code",
+          "since_ts_millis",
+          "until_ts_millis"
         ],
         "additionalProperties": false
       }
@@ -9703,12 +10588,12 @@
     {
       "name": "ft_v4_futures_minutes_realtime",
       "title": "期货实时分钟K线",
-      "description": "批量查询期货合约当前交易日的实时 1 分钟 K 线，每合约返回当日全部记录。提示：`symbols` 必填且单次最多 20 个，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所）；仅接受 `symbols`，不支持周期、时间区间、条数或分页参数；北京时间 21:00 后请求归属下一交易日（夜盘）；当日无行情的合约不返回任何记录。",
+      "description": "批量查询期货合约当前交易日的实时 1 分钟 K 线，每合约返回当日全部记录。提示：`symbols` 必填且单次最多 20 个，合约代码使用裸代码或带完整交易所后缀，请求不区分大小写，如 A2611、CU2611、A2611.DCE；CZCE 真实合约必须使用四位年份代码（如 AP2612）；仅接受 `symbols`，不支持周期、时间区间、条数或分页参数；北京时间 21:00 后请求归属下一交易日（夜盘）；当日无行情的合约不返回任何记录。",
       "inputSchema": {
         "type": "object",
         "properties": {
           "symbols": {
-            "description": "期货合约代码列表，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所），如 [\"A2611.DCE\",\"CU2611.SHFE\"]；单次最多 20 个",
+            "description": "期货合约代码列表，使用裸代码或带完整交易所后缀，不区分大小写，如 [\"A2611\",\"CU2611\"]；CZCE 真实合约必须使用四位年份代码；单次最多 20 个",
             "items": {
               "maxLength": 256,
               "type": "string"
@@ -9726,12 +10611,12 @@
     {
       "name": "ft_v4_futures_realtime_day_kline",
       "title": "期货实时日K线",
-      "description": "批量查询期货合约当前交易日的实时日 K 线（由实时 1 分钟 K 线聚合），含开高低收、成交量额、成交均价、持仓量，每合约通常返回 0 或 1 条。提示：`symbols` 必填且单次最多 20 个，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所）；仅接受 `symbols`，不支持其他参数；北京时间 21:00 后请求归属下一交易日（夜盘）；当日无行情的合约不返回任何记录。",
+      "description": "批量查询期货合约当前交易日的实时日 K 线（由实时 1 分钟 K 线聚合），含开高低收、成交量额、成交均价、持仓量，每合约通常返回 0 或 1 条。提示：`symbols` 必填且单次最多 20 个，合约代码使用裸代码或带完整交易所后缀，请求不区分大小写，如 A2611、CU2611、A2611.DCE；CZCE 真实合约必须使用四位年份代码（如 AP2612）；仅接受 `symbols`，不支持其他参数；北京时间 21:00 后请求归属下一交易日（夜盘）；当日无行情的合约不返回任何记录。",
       "inputSchema": {
         "type": "object",
         "properties": {
           "symbols": {
-            "description": "期货合约代码列表，仅支持完整后缀 .SHFE（上海期货交易所）/.INE（上海国际能源交易中心）/.DCE（大连商品交易所）/.CZCE（郑州商品交易所）/.CFFEX（中国金融期货交易所）/.GFEX（广州期货交易所），如 [\"A2611.DCE\",\"CU2611.SHFE\"]；单次最多 20 个",
+            "description": "期货合约代码列表，使用裸代码或带完整交易所后缀，不区分大小写，如 [\"A2611\",\"CU2611\"]；CZCE 真实合约必须使用四位年份代码；单次最多 20 个",
             "items": {
               "maxLength": 256,
               "type": "string"
@@ -9851,6 +10736,52 @@
         },
         "required": [
           "symbols"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ft_v4_stock_realtime_minute_capital_flow",
+      "title": "股票实时分钟资金流",
+      "description": "查询当前交易日沪深 A 股及可转债的实时 1 分钟资金流，不支持北交所代码，返回按分钟升序排列的数组（非分页）。每条记录含超大单、大单、中单、小单四档流入流出、主力净流入和四档合计净流入，金额以字符串返回以避免精度损失。提示：`stock_code` 同时承载股票和可转债代码，仅支持沪深市场，支持 .SH、.SZ、.XSHG、.XSHE 后缀及六位裸码；`since_ts_millis` 与 `until_ts_millis` 必须同时提供且落在当前交易日内，包含边界，`since_ts_millis` 不能晚于 `until_ts_millis`；实时接口固定 1 分钟且不提供 `interval_value`；`mode` 省略时返回当前分钟累计快照，`delta` 返回当前分钟增量；`limit` 省略时返回全部记录，提供时取值 1 至 1000，返回最新 N 条，结果仍按分钟升序排列；当前交易日无数据返回空数组。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "返回最新 N 条记录，取值 1 至 1000；省略时返回全部记录",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "description": "查询口径，可选 cumulative、delta；省略时默认 cumulative（当前分钟累计快照），delta 为当前分钟增量",
+            "enum": [
+              "cumulative",
+              "delta"
+            ],
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "since_ts_millis": {
+            "description": "当前交易日开始时间戳，Unix 毫秒，包含边界",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stock_code": {
+            "description": "股票或可转债代码，仅支持沪深市场，如 600000.SH、000001.SZ、113049.SH、123223.SZ；支持 .SH、.SZ、.XSHG、.XSHE 后缀及六位裸码；北交所代码返回 HTTP 400",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "until_ts_millis": {
+            "description": "当前交易日结束时间戳，Unix 毫秒，包含边界",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stock_code",
+          "since_ts_millis",
+          "until_ts_millis"
         ],
         "additionalProperties": false
       }

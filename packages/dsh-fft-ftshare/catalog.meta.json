@@ -1,7 +1,7 @@
 {
-  "count": 256,
-  "generatedAt": "2026-11-13T05:29:12.649Z",
+  "count": 281,
+  "generatedAt": "2026-12-07T11:07:21.569Z",
   "endpoint": "https://market.ft.tech/gateway/mcp",
-  "catalogBytes": 379886,
-  "indexBytes": 23462
+  "catalogBytes": 435177,
+  "indexBytes": 26193
 }

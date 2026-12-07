@@ -156,7 +156,7 @@ export const FTSHARE_CAPABILITIES: readonly Capability[] = [
     interface: 'ft_v1_report_announcements_list',
     args: {
       date: { type: 'string', description: `公告日期（${DATE_COMPACT}）`, required: true },
-      sec_code: { type: 'string', description: STOCK_CODE },
+      stock_code: { type: 'string', description: STOCK_CODE },
       page: { type: 'integer', description: '页码，缺省 1' },
       page_size: { type: 'integer', description: '每页条数，缺省 200，上限 500' },
     },
