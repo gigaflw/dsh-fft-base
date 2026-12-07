@@ -74,10 +74,63 @@ export const PROJECTED_TOOLS: readonly string[] = [
   'save_watchlist',
 ]
 
-/** 通用渲染的条数上限，避免把上下文灌满。 */
-const MAX_GENERIC_ITEMS = 8
-/** 整段投影的字符上限；超长按行截断。 */
-const MAX_CHARS = 4000
+/**
+ * 一次工具结果进入上下文的文本上限（UTF-8 字节）。
+ *
+ * 全包唯一的上限：条数与字符不再各管一段，两条渲染路径共用它。超长按整行截断，
+ * 截断说明先说数据量事实（多少行、多大），再说已给到哪、建议怎么取全。不做硬拒绝，
+ * 也不估算「还要几次调用」。
+ */
+const MAX_TEXT_BYTES = 12 * 1024
+
+/** 给截断说明预留的字节数，免得说明行自己被挤出预算。 */
+const NOTICE_RESERVE = 240
+
+/** 单行就超预算时的行内截断标记。 */
+const OVERLONG_SUFFIX = '…（该行过长，已截断）'
+
+/** 明细行的编号前缀，用来数截断时保住了多少行。 */
+const ROW_LINE = /^\d+\. /u
+
+/** 量真实字节而不是字符数；中文 3 字节、ASCII 1 字节。 */
+const TEXT_ENCODER = new TextEncoder()
+
+/**
+ * 文本的 UTF-8 字节数。
+ * @param text - 任意文本。
+ * @returns 字节数。
+ */
+function bytesOf(text: string): number {
+  return TEXT_ENCODER.encode(text).length
+}
+
+/**
+ * 人类可读的 KB。
+ * @param bytes - 字节数。
+ * @returns 形如 `28.6 KB`。
+ */
+function formatKb(bytes: number): string {
+  return `${(bytes / 1024).toFixed(1)} KB`
+}
+
+/**
+ * 按 code point 截到指定字节数以内，绝不切断多字节字符。
+ * @param text - 原文本。
+ * @param maxBytes - 字节上限。
+ * @returns 截断结果。
+ */
+function cutText(text: string, maxBytes: number): string {
+  if (maxBytes <= 0) return ''
+  let out = ''
+  let used = 0
+  for (const char of text) {
+    const cost = bytesOf(char)
+    if (used + cost > maxBytes) break
+    out += char
+    used += cost
+  }
+  return out
+}
 
 /** 四态结局的中文名。 */
 const STATE_LABELS: Record<string, string> = {
@@ -129,22 +182,20 @@ function itemLine(row: Record<string, unknown>, label: boolean): string | undefi
 }
 
 /**
- * 渲染一组明细，带条数上限。
+ * 渲染一组明细；不设条数上限，超长由 {@link assemble} 按整行截断。
  * @param rows - 明细行。
- * @param cap - 最多渲染条数。
  * @param label - 传给 {@link itemLine} 的标签开关。
  * @returns 渲染出的行数组。
  */
-function renderItems(rows: Record<string, unknown>[], cap: number, label: boolean): string[] {
+function renderItems(rows: Record<string, unknown>[], label: boolean): string[] {
   const lines: string[] = []
   let printed = 0
-  for (const row of rows.slice(0, cap)) {
+  for (const row of rows) {
     const rendered = itemLine(row, label)
     if (rendered === undefined) continue
     printed += 1
     lines.push(`${printed}. ${rendered}`)
   }
-  if (rows.length > cap) lines.push(`（共 ${rows.length} 条，此处只显示前 ${cap} 条）`)
   return lines
 }
 
@@ -160,16 +211,45 @@ function sourceLine(source: unknown): string | undefined {
 }
 
 /**
- * 收口：拼行、去空、限长。
- * @param lines - 渲染出的行。
- * @returns 文本，或 undefined（没有任何可渲染内容时放行原结果）。
+ * 收口：按字节预算拼行。超长时保留头尾、整行截断正文，并说明数据量与已给到哪。
+ *
+ * 头（标题、失败说明）与尾（数据来源）永不截断——它们回答「这是什么、什么时候取的」；
+ * 只有正文（明细行）被预算管。单行本身就超预算时退化为行内截断，绝不给 0 行。
+ * @param header - 头部行，不参与截断。
+ * @param body - 正文行，按预算截断。
+ * @param tail - 尾部行，不参与截断。
+ * @param totalRows - 本次返回的总行数；给了才报「本次 N 行」。
+ * @returns 模型可见文本。
  */
-function finish(lines: string[]): string | undefined {
-  const text = lines.filter(line => line.trim() !== '').join('\n')
-  if (text === '') return undefined
-  if (text.length <= MAX_CHARS) return text
-  const cut = text.lastIndexOf('\n', MAX_CHARS)
-  return `${text.slice(0, cut > 0 ? cut : MAX_CHARS)}\n…（内容过长，已截断）`
+function assemble(header: readonly string[], body: readonly string[], tail: readonly string[], totalRows?: number): string {
+  const head = header.filter(line => line.trim() !== '')
+  const foot = tail.filter(line => line.trim() !== '')
+  const fullBytes = bytesOf([...head, ...body, ...foot].join('\n'))
+  if (fullBytes <= MAX_TEXT_BYTES) return [...head, ...body, ...foot].join('\n')
+
+  const budget = Math.max(0, MAX_TEXT_BYTES - bytesOf([...head, ...foot].join('\n')) - NOTICE_RESERVE)
+  const kept: string[] = []
+  let used = 0
+  let dropped = -1
+  for (const [index, line] of body.entries()) {
+    const cost = bytesOf(line) + 1
+    if (used + cost > budget) {
+      dropped = index
+      break
+    }
+    kept.push(line)
+    used += cost
+  }
+  // 被挡住的若是「单独一行就超预算」，行内截断补一段开头；普通行只是截断，不切半行。
+  const next = dropped === -1 ? undefined : body[dropped]
+  if (next !== undefined && bytesOf(next) > budget) {
+    const room = Math.max(160, budget - used - bytesOf(OVERLONG_SUFFIX))
+    kept.push(`${cutText(next, room)}${OVERLONG_SUFFIX}`)
+  }
+  const notice = totalRows === undefined
+    ? `（内容过长，已截断：全文 ${formatKb(fullBytes)}。完整数据建议用脚本一次取全）`
+    : `（本次 ${totalRows} 行 / ${formatKb(fullBytes)}，已显示前 ${kept.filter(line => ROW_LINE.test(line)).length} 行。序列分析建议用脚本一次取全）`
+  return [...head, ...kept, notice, ...foot].join('\n')
 }
 
 /**
@@ -196,10 +276,10 @@ export function renderGenericPayload(payload: unknown): string | undefined {
         return
       }
       if (rows.length === 0) {
-        lines.push(`${prefix}（${value.length} 条）：${value.slice(0, MAX_GENERIC_ITEMS).map(item => String(item)).join('、')}`)
+        lines.push(`${prefix}（${value.length} 条）：${value.map(item => String(item)).join('、')}`)
         return
       }
-      const rendered = renderItems(rows, MAX_GENERIC_ITEMS, false)
+      const rendered = renderItems(rows, false)
       lines.push(`${prefix}（${value.length} 条）`, ...rendered)
       return
     }
@@ -229,7 +309,9 @@ export function renderGenericPayload(payload: unknown): string | undefined {
   }
   const source = sourceLine(payload.source)
   if (source !== undefined) lines.push(source)
-  return finish(lines)
+  const kept = lines.filter(line => line.trim() !== '')
+  if (kept.length === 0) return undefined
+  return assemble([], kept, [])
 }
 
 /**
@@ -295,21 +377,21 @@ export function projectContent(
  * @returns 文本。
  */
 export function renderCallResult(title: string, tool: string, result: FtshareCallResult): string {
-  const lines = [`${title}（${tool}）：${STATE_LABELS[result.state] ?? result.state}`]
+  const header = [`${title}（${tool}）：${STATE_LABELS[result.state] ?? result.state}`]
   const notice = result.notice
   if (notice !== undefined) {
-    lines.push(`⚠ ${notice.message}`)
-    if (notice.requiredPlan !== undefined) lines.push(`上游给出的所需档位：${notice.requiredPlan}`)
-    if (notice.upgradeUrl !== undefined) lines.push(`升级入口：${notice.upgradeUrl}`)
-    if (notice.upstream?.status !== undefined) lines.push(`上游状态：HTTP ${notice.upstream.status}`)
-    if (notice.upstream?.fingerprint !== undefined) lines.push(`失败指纹：${notice.upstream.fingerprint}`)
-    if (notice.retryable) lines.push('该失败可重试。')
-    if (result.state === 'denied') lines.push('该结果是无权访问，不代表「没有数据」。')
+    header.push(`⚠ ${notice.message}`)
+    if (notice.requiredPlan !== undefined) header.push(`上游给出的所需档位：${notice.requiredPlan}`)
+    if (notice.upgradeUrl !== undefined) header.push(`升级入口：${notice.upgradeUrl}`)
+    if (notice.upstream?.status !== undefined) header.push(`上游状态：HTTP ${notice.upstream.status}`)
+    if (notice.upstream?.fingerprint !== undefined) header.push(`失败指纹：${notice.upstream.fingerprint}`)
+    if (notice.retryable) header.push('该失败可重试。')
+    if (result.state === 'denied') header.push('该结果是无权访问，不代表「没有数据」。')
   }
-  if (result.state === 'available') lines.push(...renderItems(result.rows, MAX_GENERIC_ITEMS, false))
-  if (result.state === 'empty') lines.push('上游返回成功、没有权限限制标记，只是没有记录。')
-  lines.push(sourceLine(result.source) ?? `数据源 FTShare · ${result.source.fetchedAt}`)
-  return lines.join('\n')
+  if (result.state === 'empty') header.push('上游返回成功、没有权限限制标记，只是没有记录。')
+  const body = result.state === 'available' ? renderItems(result.rows, false) : []
+  const foot = [sourceLine(result.source) ?? `数据源 FTShare · ${result.source.fetchedAt}`]
+  return assemble(header, body, foot, body.length > 0 ? result.rows.length : undefined)
 }
 
 /**

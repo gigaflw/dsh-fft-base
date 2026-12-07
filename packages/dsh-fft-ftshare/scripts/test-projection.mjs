@@ -16,6 +16,7 @@ import {
   isProjectedTool,
   mcpToolNameOf,
   projectContent,
+  renderCallResult,
   renderGenericPayload,
   renderProjection,
 } from '../lib/project.js'
@@ -59,11 +60,52 @@ assert.ok(!renderGenericPayload({ ok: true, items: [] }).includes('=0'))
 console.log('[投影对照] 修复前：', BEFORE_TEXT)
 console.log('[投影对照] 修复后：\n' + after)
 
-// —— 条数上限 ——
-const many = renderGenericPayload({ ok: true, rows: Array.from({ length: 20 }, (_, index) => ({ time: index, close: 1000 + index })) })
-assert.ok(many.includes('rows（20 条）'), '数组条数要报全')
-assert.equal(many.split('\n').filter(line => /^\d+\. /u.test(line)).length, 8, '最多渲染 8 条')
-assert.ok(many.includes('共 20 条，此处只显示前 8 条'), '截断必须显式说明')
+// —— 一个上限：按字节预算整行截断，先报数据量，再报已给到哪 ——
+const BUDGET = 12 * 1024
+const byteLength = text => new TextEncoder().encode(text).length
+const rowLines = text => text.split('\n').filter(line => /^\d+\. /u.test(line)).length
+
+const small = renderGenericPayload({ ok: true, rows: Array.from({ length: 20 }, (_, index) => ({ time: index, close: 1000 + index })) })
+assert.ok(small.includes('rows（20 条）'), '数组条数要报全')
+assert.equal(rowLines(small), 20, '没超预算就不许按条数砍')
+assert.ok(!small.includes('已截断'), '没超预算就不该出现截断说明')
+
+const big = renderGenericPayload({ ok: true, rows: Array.from({ length: 2000 }, (_, index) => ({ time: index, close: 1000 + index })) })
+assert.ok(byteLength(big) <= BUDGET, `截断后必须落在预算内（实际 ${byteLength(big)}）`)
+assert.ok(rowLines(big) > 100 && rowLines(big) < 2000, '截断后仍要给足正文')
+assert.ok(big.includes('全文'), '截断说明要报数据量')
+assert.ok(big.includes('完整数据建议用脚本一次取全'), '截断说明要给出建议')
+assert.ok(!/次调用/u.test(big), '不估算还要几次调用')
+
+// —— 单行就超预算：行内截断，绝不得到 0 行 ——
+const giant = renderGenericPayload({ ok: true, rows: [{ note: 'x'.repeat(40000) }] })
+assert.ok(giant.includes('该行过长，已截断'), '单行超预算要在行内截断')
+assert.ok(byteLength(giant) <= BUDGET, '行内截断后仍要落在预算内')
+assert.equal(rowLines(giant), 1, '行内截断也必须保留一行')
+
+// —— 工具结果走同一个预算：头尾不截，正文按行截，说明报「本次 N 行」——
+const manyRows = Array.from({ length: 500 }, (_, i) => ({ trade_date: 20260101 + i, broker: '某券商研究部', stock_code: '600519' }))
+const many = renderCallResult('公告（按日期）', 'ft_v1_report_announcements_list', {
+  ok: true,
+  state: 'available',
+  rows: manyRows,
+  source: { name: 'FTShare', fetchedAt: '2026-12-07T00:00:00Z' },
+})
+assert.ok(byteLength(many) <= BUDGET, `工具结果也要落在预算内（实际 ${byteLength(many)}）`)
+assert.ok(many.includes('本次 500 行'), '截断说明要报总行数')
+assert.ok(/已显示前 \d+ 行/u.test(many), '截断说明要报已给到哪')
+assert.ok(many.includes('序列分析建议用脚本一次取全'), '截断说明要给出建议')
+assert.ok(many.trimEnd().split('\n').at(-1).includes('数据源 FTShare'), '数据来源行不许被截掉')
+assert.equal(many.split('\n')[0], '公告（按日期）（ft_v1_report_announcements_list）：可用', '标题行不许被截掉')
+
+const few = renderCallResult('公告（按日期）', 'ft_v1_report_announcements_list', {
+  ok: true,
+  state: 'available',
+  rows: [{ trade_date: 20260101, title: '公告 A', stock_code: '600519' }],
+  source: { name: 'FTShare', fetchedAt: '2026-12-07T00:00:00Z' },
+})
+assert.ok(!few.includes('建议用脚本'), '小结果不出现建议')
+assert.equal(few.split('\n').length, 3, '小结果保持「标题 + 明细 + 来源」三行')
 
 // —— 没有任何可渲染内容时必须原样放行 ——
 for (const weird of [undefined, null, 42, 'text', [], { ok: true }]) {
