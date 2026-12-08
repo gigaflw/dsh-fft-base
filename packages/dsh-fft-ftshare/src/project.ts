@@ -87,8 +87,14 @@ const MAX_TEXT_BYTES = 12 * 1024
 /** 给截断说明预留的字节数，免得说明行自己被挤出预算。 */
 const NOTICE_RESERVE = 240
 
-/** 单行就超预算时的行内截断标记。 */
-const OVERLONG_SUFFIX = '…（该行过长，已截断）'
+/** 单行就超预算时的行内截断标记；原因写在末尾那条说明里，行内只留省略号。 */
+const OVERLONG_MARK = '…'
+
+/** 截断时给模型的下一条路：官方 Python SDK，不是我们自己的脚本约定。 */
+const BULK_ADVICE = '成批取数建议用官方 Python SDK ftshare'
+
+/** 单行字段过大时的建议：同一目的地，理由不同。 */
+const OVERLONG_ADVICE = '建议用官方 Python SDK ftshare 取回后本地读取'
 
 /** 明细行的编号前缀，用来数截断时保住了多少行。 */
 const ROW_LINE = /^\d+\. /u
@@ -236,7 +242,8 @@ function sourceLine(source: unknown): string | undefined {
  * 收口：按字节预算拼行。超长时保留头尾、整行截断正文，并说明数据量与已给到哪。
  *
  * 头（标题、失败说明）与尾（数据来源）永不截断——它们回答「这是什么、什么时候取的」；
- * 只有正文（明细行）被预算管。单行本身就超预算时退化为行内截断，绝不给 0 行。
+ * 只有正文（明细行）被预算管。单行本身就超预算时退化为行内截断，绝不给 0 行；
+ * 两种截断都指向同一条路——官方 Python SDK，理由分别写在末尾说明里。
  * @param header - 头部行，不参与截断。
  * @param body - 正文行，按预算截断。
  * @param tail - 尾部行，不参与截断。
@@ -264,13 +271,20 @@ function assemble(header: readonly string[], body: readonly string[], tail: read
   }
   // 被挡住的若是「单独一行就超预算」，行内截断补一段开头；普通行只是截断，不切半行。
   const next = dropped === -1 ? undefined : body[dropped]
-  if (next !== undefined && bytesOf(next) > budget) {
-    const room = Math.max(160, budget - used - bytesOf(OVERLONG_SUFFIX))
-    kept.push(`${cutText(next, room)}${OVERLONG_SUFFIX}`)
+  const inlineCut = next !== undefined && bytesOf(next) > budget
+  if (next !== undefined && inlineCut) {
+    const room = Math.max(160, budget - used - bytesOf(OVERLONG_MARK))
+    kept.push(`${cutText(next, room)}${OVERLONG_MARK}`)
   }
-  const notice = totalRows === undefined
-    ? `（内容过长，已截断：全文 ${formatKb(fullBytes)}。完整数据建议用脚本一次取全）`
-    : `（本次 ${totalRows} 行 / ${formatKb(fullBytes)}，已显示前 ${kept.filter(line => ROW_LINE.test(line)).length} 行。序列分析建议用脚本一次取全）`
+  const total = formatKb(fullBytes)
+  // 两种截断给的是同一条路（官方 SDK），但理由不同：批量 vs 单行字段过大。
+  const notice = inlineCut
+    ? totalRows === undefined
+      ? `（内容过长：全文 ${total}，单行字段过大已截断。${OVERLONG_ADVICE}）`
+      : `（本次 ${totalRows} 行 / ${total}，该行字段过大已截断。${OVERLONG_ADVICE}）`
+    : totalRows === undefined
+      ? `（内容过长，已截断：全文 ${total}。${BULK_ADVICE}）`
+      : `（本次 ${totalRows} 行 / ${total}，已显示前 ${kept.filter(line => ROW_LINE.test(line)).length} 行。${BULK_ADVICE}）`
   return [...head, ...kept, notice, ...foot].join('\n')
 }
 

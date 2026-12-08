@@ -74,12 +74,15 @@ const big = renderGenericPayload({ ok: true, rows: Array.from({ length: 2000 }, 
 assert.ok(byteLength(big) <= BUDGET, `截断后必须落在预算内（实际 ${byteLength(big)}）`)
 assert.ok(rowLines(big) > 100 && rowLines(big) < 2000, '截断后仍要给足正文')
 assert.ok(big.includes('全文'), '截断说明要报数据量')
-assert.ok(big.includes('完整数据建议用脚本一次取全'), '截断说明要给出建议')
+assert.ok(big.includes('成批取数建议用官方 Python SDK ftshare'), '截断说明要指向官方 SDK')
 assert.ok(!/次调用/u.test(big), '不估算还要几次调用')
 
 // —— 单行就超预算：行内截断，绝不得到 0 行 ——
 const giant = renderGenericPayload({ ok: true, rows: [{ note: 'x'.repeat(40000) }] })
-assert.ok(giant.includes('该行过长，已截断'), '单行超预算要在行内截断')
+assert.ok(giant.includes('单行字段过大已截断'), '单行超预算要在末尾说明里讲清原因')
+assert.ok(giant.includes('官方 Python SDK ftshare'), '单行超预算也要指向官方 SDK')
+assert.ok(giant.split('\n')[1].endsWith('…'), '行内只留省略号，原因放到末尾')
+assert.ok(!giant.includes('该行过长'), '行内不再重复原因')
 assert.ok(byteLength(giant) <= BUDGET, '行内截断后仍要落在预算内')
 assert.equal(rowLines(giant), 1, '行内截断也必须保留一行')
 
@@ -94,7 +97,7 @@ const many = renderCallResult('公告（按日期）', 'ft_v1_report_announcemen
 assert.ok(byteLength(many) <= BUDGET, `工具结果也要落在预算内（实际 ${byteLength(many)}）`)
 assert.ok(many.includes('本次 500 行'), '截断说明要报总行数')
 assert.ok(/已显示前 \d+ 行/u.test(many), '截断说明要报已给到哪')
-assert.ok(many.includes('序列分析建议用脚本一次取全'), '截断说明要给出建议')
+assert.ok(many.includes('成批取数建议用官方 Python SDK ftshare'), '截断说明要指向官方 SDK')
 assert.ok(many.trimEnd().split('\n').at(-1).includes('数据源 FTShare'), '数据来源行不许被截掉')
 assert.equal(many.split('\n')[0], '公告（按日期）（ft_v1_report_announcements_list）：可用', '标题行不许被截掉')
 
@@ -149,6 +152,18 @@ const scalarCall = renderCallResult('交易日', 'ft_v1_trade_calendar', {
   source: { name: 'FTShare', fetchedAt: '2026-12-07T00:00:00Z' },
 })
 assert.ok(scalarCall.includes('1. 2026-01-05'), '取数平面也逐行渲染标量')
+
+// —— 取数平面的单行超长：同一路径，不同理由 ——
+const longRow = renderCallResult('公告', 'ft_v1_demo', {
+  ok: true,
+  state: 'available',
+  rows: [{ note: 'x'.repeat(40000) }],
+  source: { name: 'FTShare', fetchedAt: '2026-12-08T00:00:00Z' },
+})
+assert.ok(longRow.includes('本次 1 行'), '仍要报数据量')
+assert.ok(longRow.includes('该行字段过大已截断'), '说明为什么被切')
+assert.ok(longRow.includes('官方 Python SDK ftshare'), '单行也要指出 SDK')
+assert.ok(!longRow.includes('成批取数'), '单行不是批量问题')
 
 // —— 没有任何可渲染内容时必须原样放行 ——
 for (const weird of [undefined, null, 42, 'text', [], { ok: true }]) {
