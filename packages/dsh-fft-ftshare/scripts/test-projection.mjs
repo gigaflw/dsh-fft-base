@@ -107,6 +107,49 @@ const few = renderCallResult('公告（按日期）', 'ft_v1_report_announcement
 assert.ok(!few.includes('建议用脚本'), '小结果不出现建议')
 assert.equal(few.split('\n').length, 3, '小结果保持「标题 + 明细 + 来源」三行')
 
+// —— 行内字段不许丢：数字、嵌套对象、null 都是上游事实 ——
+const rich = renderGenericPayload({
+  ok: true,
+  data: [
+    { title: 'PE', value: 23.5, change: 0.12 },
+    { stock_code: '600519', financials: { revenue: 1 }, note: null },
+  ],
+})
+assert.ok(rich.includes('PE · 23.5 · 0.12'), '数值字段不许被当成空')
+assert.ok(rich.includes('financials {"revenue":1}'), '嵌套对象要摊开')
+assert.ok(rich.includes('note null'), 'null 是事实，要写出来')
+
+// —— 两个平面在 null/空白标量上同口径 ——
+assert.equal(renderGenericPayload({ ok: true, data: [null] }), 'data：无数据', '全是不可用元素就不算数据')
+const mixedScalars = renderGenericPayload({ ok: true, data: [' ', 'x'] })
+assert.ok(mixedScalars.includes('data（1 条）'), '条数按可用行算')
+assert.ok(!mixedScalars.includes('null'))
+
+// —— 空白串不是内容：不许渲染出空段 ——
+const blanks = renderGenericPayload({ ok: true, data: [{ title: '涨停', value: '3', change: '', detail: '当日涨停池' }] })
+assert.ok(blanks.includes('涨停 · 3 · 当日涨停池'), '空白字段不占位')
+assert.ok(!blanks.includes(' ·  · '), '不许出现连续分隔符')
+// —— 取数平面同样保留数字卡片 ——
+const numericCard = renderCallResult('估值', 'ft_v1_demo', {
+  ok: true,
+  state: 'available',
+  rows: [{ title: 'PE', value: 23.5 }],
+  source: { name: 'FTShare', fetchedAt: '2026-12-07T00:00:00Z' },
+})
+assert.ok(numericCard.includes('PE · 23.5'), '取数平面也不许吞数字')
+
+// —— 标量数组：两个平面同一口径，逐行渲染 ——
+const scalars = renderGenericPayload({ ok: true, data: ['2026-01-05', '2026-01-06'] })
+assert.equal(scalars.split('\n').filter(line => /^\d+\. /u.test(line)).length, 2, '标量数组逐行渲染')
+assert.ok(scalars.includes('1. 2026-01-05'))
+const scalarCall = renderCallResult('交易日', 'ft_v1_trade_calendar', {
+  ok: true,
+  state: 'available',
+  rows: [{ value: '2026-01-05' }, { value: '2026-01-06' }],
+  source: { name: 'FTShare', fetchedAt: '2026-12-07T00:00:00Z' },
+})
+assert.ok(scalarCall.includes('1. 2026-01-05'), '取数平面也逐行渲染标量')
+
 // —— 没有任何可渲染内容时必须原样放行 ——
 for (const weird of [undefined, null, 42, 'text', [], { ok: true }]) {
   assert.equal(renderProjection(PUBLIC_NAME, weird), undefined, `无可渲染内容必须放行：${JSON.stringify(weird)}`)

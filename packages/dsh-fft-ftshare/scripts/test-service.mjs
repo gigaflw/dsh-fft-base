@@ -9,6 +9,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { FTSHARE_UPGRADE_URL, createFtshareDataService, normalizeRows, observePayload } from '../lib/index.js'
 import { classifyFailure, permissionNoticeFromPayload } from '../lib/errors.js'
+import { renderCallResult } from '../lib/project.js'
+import { createFtshareTransport, errorOfResult } from '../lib/transport.js'
 
 // 升级入口：FTShare 落地页 + UTM 三件套；缺任一项站点就少一个归因维度。
 {
@@ -184,10 +186,144 @@ assert.equal(observePayload({ history: [] }).unrecognized, true, '非容器空�
 assert.equal(observePayload({ ok: true, history: [{ a: 1 }] }).rows.length, 1, '非空仍允许兜底')
 assert.equal(observePayload({ code: '600519', name: '贵州茅台' }).rows.length, 1, '单对象返回值也是一行数据')
 assert.equal(observePayload({ data: [{ a: 1 }] }).rows.length, 1)
+// —— 标量数组是数据，不是「不认识」：以前会被判成 failed ——
+assert.equal(observePayload({ ok: true, data: ['2026-01-05', '2026-01-06'] }).rows.length, 2, '标量数组也是行')
+assert.deepEqual(normalizeRows({ data: [1, 2, 3] }), [{ value: 1 }, { value: 2 }, { value: 3 }], '标量包成 value 行')
+// —— 空容器不遮蔽兄弟容器：有数据就必须判有数据 ——
+assert.equal(observePayload({ ok: true, data: [], rows: [{ a: 1 }] }).rows.length, 1, '空 data 不许遮蔽 rows')
+assert.equal(observePayload({ ok: true, data: [], rows: [{ a: 1 }] }).emptyEvidence, false)
+assert.equal(observePayload({ ok: true, data: [], rows: [] }).emptyEvidence, true, '全都空才算 empty')
+assert.equal(observePayload({ ok: true, data: { rows: [] } }).emptyEvidence, true, '嵌套空容器也是证据')
+assert.equal(observePayload({ ok: true, data: [], extra: { a: [1] } }).unrecognized, true, '空容器外面藏着数组时不许判 empty')
+assert.equal(observePayload({ ok: true, data: [], metadata: { sources: [{ a: 1 }] } }).emptyEvidence, true, '信封里的数组不影响 empty')
+// —— 空数组不是「藏起来的数组」：不能把有效数据说成失败 ——
+assert.equal(observePayload({ ok: true, code: '600519', name: '贵州茅台', tags: [] }).rows.length, 1, '空数组兄弟不许挡住单对象行')
+assert.ok(renderCallResult('示例', 'ft_v1_demo', {
+  ok: true,
+  state: 'available',
+  rows: observePayload({ ok: true, code: '600519', name: '贵州茅台', tags: [] }).rows,
+  source: { name: 'FTShare', fetchedAt: '2026-12-08T00:00:00Z' },
+}).includes('tags []'), '直接数组要作为字段出现在正文里，而不是被丢掉')
+assert.equal(observePayload({ ok: true, data: [], result: {} }).emptyEvidence, true, '认不出的嵌套空容器不阻断 empty')
+assert.equal(observePayload({ ok: true, data: {}, rows: [] }).emptyEvidence, true, '空对象容器与空数组容器同等')
+assert.equal(observePayload({ ok: true, data: {}, name: 'x' }).rows.length, 1, '空对象容器仍允许单对象行')
+assert.equal(observePayload({ ok: true, data: [], tags: [] }).emptyEvidence, true, '空数组不算藏起来的行')
+assert.equal(observePayload({ ok: true, data: [], name: 'x' }).emptyEvidence, true, '空容器优先于单对象兜底')
+// —— 辅助数组不是数据行：标量包装只认容器与顶层 ——
+assert.equal(observePayload({ ok: true, data: [], warnings: ['免费额度不足'] }).unrecognized, false, '告警不是数据行，也不该把 empty 顶成失败')
+assert.equal(observePayload({ ok: true, data: [], warnings: ['免费额度不足'] }).emptyEvidence, true)
+assert.equal(observePayload({ ok: true, data: [], columns: ['date', 'close'] }).emptyEvidence, true, '辅助数组不阻断 empty')
+assert.equal(observePayload({ ok: true, data: [], extra: { a: [1] } }).unrecognized, true, '藏在对象里的数组仍然阻断')
+assert.equal(observePayload({ ok: true, code: '600519', name: 'x', tags: ['白酒'] }).rows.length, 1, '直接挂在记录上的数组是字段，不是行')
+assert.ok(renderCallResult('示例', 'ft_v1_demo', {
+  ok: true,
+  state: 'available',
+  rows: observePayload({ ok: true, code: '600519', name: 'x', tags: ['白酒'] }).rows,
+  source: { name: 'FTShare', fetchedAt: '2026-12-08T00:00:00Z' },
+}).includes('tags ["白酒"]'), '数组字段要原样渲染出来')
+// —— 空元素不是行 ——
+assert.equal(observePayload({ data: [null] }).unrecognized, true, 'null 元素不产出一行')
+assert.equal(observePayload({ data: [''] }).unrecognized, true, '空串元素不产出一行')
+assert.equal(observePayload({ data: [null], rows: [] }).unrecognized, true, '不可用元素不许被兄弟空容器读成 empty')
+assert.deepEqual(observePayload({ data: [null, 'a'] }).rows, [{ value: 'a' }], '跳过不可用元素，保留可用行')
+assert.equal(observePayload({ ok: true, k1: { k2: { k3: { k4: { k5: { k6: { k7: { k8: { k9: { rows: [{ x: 1 }] } } } } } } } } } }).unrecognized, true, '再深也要报认不出，不许造行')
+// —— 深嵌套不许被压成一行垃圾：认不出就报认不出 ——
+assert.equal(observePayload({ ok: true, a: { b: { c: { rows: [{ x: 1 }] } } } }).unrecognized, true, '真正的行藏在深处时不许造垃圾行')
+assert.equal(observePayload({ ok: true, code: '600519', extra: { k: [{ z: 1 }] } }).rows.length, 0, '含嵌套数组的对象不是一行')
+assert.equal(observePayload({ ok: true, code: '600519', name: '贵州茅台' }).rows.length, 1, '叶子对象仍然是一行')
 assert.equal(observePayload(undefined).unrecognized, true)
 assert.deepEqual(normalizeRows({ ok: true, data: [] }), [])
 assert.deepEqual(normalizeRows([{ a: 1 }]), [{ a: 1 }])
 assert.deepEqual(normalizeRows('text'), [])
+
+// —— 服务级：这两类载荷必须走成 available，而不是 failed/empty ——
+{
+  const service = createFtshareDataService({ transport: stubTransport({ ft_v1_trade_calendar: { ok: true, data: ['2026-01-05', '2026-01-06'] } }), now: FIXED_NOW })
+  const result = await service.call('ft_v1_trade_calendar')
+  assert.equal(result.state, 'available', '标量数组是数据，不是失败')
+  assert.equal(result.rows.length, 2)
+  assert.deepEqual(result.rows[0], { value: '2026-01-05' })
+}
+{
+  const service = createFtshareDataService({ transport: stubTransport({ ft_v1_demo: { ok: true, data: [], rows: [{ a: 1 }] } }), now: FIXED_NOW })
+  const result = await service.call('ft_v1_demo')
+  assert.equal(result.state, 'available', '空 data 不许把有数据的响应读成 empty')
+  assert.equal(result.rows.length, 1)
+}
+{
+  const service = createFtshareDataService({ transport: stubTransport({ ft_v1_demo: { ok: true, data: [], rows: [] } }), now: FIXED_NOW })
+  assert.equal((await service.call('ft_v1_demo')).state, 'empty', '全都空才是 empty')
+}
+
+// —— 错误结果里的 structuredContent 要当信封读 ——
+{
+  const attached = errorOfResult({
+    isError: true,
+    content: [{ type: 'text', text: 'MCP error -32001: 工具调用失败' }],
+    structuredContent: { error: { code: 'UPSTREAM_PERMISSION_DENIED', message: '订阅未开通', upstream_code: 403 } },
+  }, 'ft_v1_demo')
+  assert.equal(attached.message, 'MCP error -32001: 工具调用失败', '文本仍要原样保留')
+  assert.deepEqual(attached.structuredContent, { error: { code: 'UPSTREAM_PERMISSION_DENIED', message: '订阅未开通', upstream_code: 403 } })
+
+  const service = createFtshareDataService({ transport: stubTransport({ ft_v1_demo: attached }), now: FIXED_NOW })
+  const result = await service.call('ft_v1_demo')
+  assert.equal(result.state, 'denied', '错误结果里的 403 必须被判成 denied')
+  assert.equal(result.notice?.code, 'UPSTREAM_PERMISSION_DENIED')
+  assert.ok(result.notice?.upstream?.raw.includes('订阅未开通'), '结构化细节要进上游原文')
+}
+
+// —— 信封优先级：没有错误事实的 structuredContent 不许顶替文本信封 ——
+{
+  const conflicting = Object.assign(new Error('{"error":{"upstream_code":403,"message":"订阅未开通"}}'), {
+    structuredContent: { request_id: 'abc' },
+  })
+  const denied = await createFtshareDataService({ transport: stubTransport({ ft_v1_demo: conflicting }), now: FIXED_NOW }).call('ft_v1_demo')
+  assert.equal(denied.state, 'denied', '文本里的 403 仍然有效')
+  assert.equal(denied.notice?.upstream?.status, 403)
+  assert.ok(denied.notice?.upgradeUrl !== undefined, '403 仍要带升级入口')
+
+  // 弱键（只带 message/detail/code）不许顶掉文本里的 403；事实按字段合并。
+  for (const weak of [{ message: '工具调用失败' }, { detail: '网关提示' }, { code: 403 }]) {
+    const conflict = Object.assign(new Error('{"error":{"upstream_code":403,"message":"订阅未开通"}}'), { structuredContent: weak })
+    const outcome = await createFtshareDataService({ transport: stubTransport({ ft_v1_demo: conflict }), now: FIXED_NOW }).call('ft_v1_demo')
+    assert.equal(outcome.state, 'denied', `弱键 ${JSON.stringify(weak)} 不许顶掉文本里的 403`)
+    assert.equal(outcome.notice?.upstream?.status, 403)
+    assert.equal(outcome.notice?.message, '上游原文：订阅未开通', '文本原文仍然是展示文案')
+  }
+
+  const throttled = Object.assign(new Error('{"error":{"code":"RATE_LIMITED","message":"慢点","upstream_code":429}}'), {
+    structuredContent: {},
+  })
+  const limited = await createFtshareDataService({ transport: stubTransport({ ft_v1_demo: throttled }), now: FIXED_NOW }).call('ft_v1_demo')
+  assert.equal(limited.notice?.code, 'RATE_LIMITED', '文本信封的码不许被空对象覆盖')
+  assert.equal(limited.notice?.upstream?.status, 429)
+  assert.equal(limited.notice?.retryable, true, '429 仍要判可重试')
+}
+
+// —— transport 的调用点：错误结果转 Error 时不许丢 structuredContent ——
+{
+  const transport = createFtshareTransport({
+    resolveApiKey: async () => undefined,
+    clientFactory: async () => ({
+      async callTool() {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: 'MCP error -32001: 工具调用失败' }],
+          structuredContent: { error: { code: 'X', message: 'm' } },
+        }
+      },
+      async close() {},
+    }),
+  })
+  await assert.rejects(
+    () => transport.call('ft_v1_demo', {}),
+    error => {
+      assert.equal(error.message, 'MCP error -32001: 工具调用失败', '文本原样保留')
+      assert.deepEqual(error.structuredContent, { error: { code: 'X', message: 'm' } }, '结构化细节必须挂在错误上')
+      return true
+    },
+  )
+}
 
 // —— 解析与归一的直接行为 ——
 assert.equal(classifyFailure(new Error('timeout'), 'ft_v1_finance_income').state, 'failed')

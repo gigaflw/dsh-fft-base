@@ -98,6 +98,11 @@ export interface FtshareTransportOptions {
   clientVersion?: string
   /** 单次 `callTool` 的上限，默认 {@link FTSHARE_CALL_DEADLINE_MS}；0 表示不设。 */
   deadlineMs?: number
+  /**
+   * 测试注入点：返回一个已握手的客户端，跳过建会话与凭据解析。
+   * 生产不传，走 {@link createFtshareTransport} 里的默认实现。
+   */
+  clientFactory?: () => Promise<Client>
 }
 
 /**
@@ -114,6 +119,22 @@ function errorTextFromContent(content: unknown, fallback: string): string {
     .join('\n')
     .trim()
   return text === '' ? fallback : text
+}
+
+/**
+ * 把 MCP 的错误结果变成 `Error`。
+ *
+ * 文本给归一器读码与原文；`structuredContent` 同样是上游事实（码、状态、字段级
+ * 说明），挂在错误对象上一起交出去——以前只留文本等于把它丢掉。
+ * @param result - `callTool` 的返回。
+ * @param tool - 工具名，用于兜底文案。
+ * @returns 带 `structuredContent` 的错误。
+ */
+export function errorOfResult(result: unknown, tool: string): Error {
+  const record = isRecord(result) ? result : {}
+  const error = new Error(errorTextFromContent(record.content, `${tool} 返回 MCP 错误`))
+  if (record.structuredContent !== undefined) Object.assign(error, { structuredContent: record.structuredContent })
+  return error
 }
 
 /**
@@ -168,6 +189,7 @@ export function createFtshareTransport(options: FtshareTransportOptions): Ftshar
    * @returns 已连接的 MCP 客户端。
    */
   async function connect(): Promise<Client> {
+    if (options.clientFactory !== undefined) return options.clientFactory()
     const headers: Record<string, string> = {}
     const apiKey = asText(await options.resolveApiKey())
     // 未配置时不带该头：网关会以「未携带 API Key」拒绝，比伪造一个空 Key 更可诊断。
@@ -188,10 +210,7 @@ export function createFtshareTransport(options: FtshareTransportOptions): Ftshar
       try {
         const signal = callSignal(callOptions?.signal, deadlineMs)
         const result = await client.callTool({ name: tool, arguments: args }, undefined, signal === undefined ? {} : { signal })
-        if (result.isError === true) {
-          // 抛出一段文本：归一器既能读其中的 JSON 码，也能读纯文案。
-          throw new Error(errorTextFromContent(result.content, `${tool} 返回 MCP 错误`))
-        }
+        if (result.isError === true) throw errorOfResult(result, tool)
         const value = payloadOf(result, tool, options.logger)
         if (value === undefined) throw new Error(`${tool} 未返回 structuredContent，也没有可解析的文本载荷`)
         return { value }

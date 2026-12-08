@@ -39,7 +39,8 @@ import {
   type FtshareNotice,
   type FtshareToolInfo,
 } from './contract.js'
-import { asText, classifyFailure, fingerprintOf, isRecord, permissionNoticeFromPayload } from './errors.js'
+import { asText, classifyFailure, fingerprintOf, isRecord, permissionNoticeFromPayload, stringifyQuietly } from './errors.js'
+import { rowsOf } from './rows.js'
 import { statusStore, type FailureStore } from './status.js'
 import { createFtshareTransport, FTSHARE_GATEWAY_ENDPOINT, type FtshareTransport } from './transport.js'
 
@@ -98,8 +99,8 @@ const PAYLOAD_KEYS = ['data', 'rows', 'items', 'records', 'list', 'result', 'pay
 /** 只描述调用本身、不含事实的键；判断「是否存在事实」与「是不是一行」时忽略。 */
 const ENVELOPE_KEYS = new Set(['ok', 'success', 'cached', 'metadata', 'message', 'error', 'code', 'status', 'request_id', 'permission', 'permissions', 'source'])
 
-/** 载荷递归深度上限，防止异常结构把递归拖深。 */
-const MAX_PAYLOAD_DEPTH = 3
+/** 载荷递归深度上限。真实载荷最多见到「两层对象套数组」，5 留了两倍余量。 */
+const MAX_PAYLOAD_DEPTH = 5
 
 /** 一次成功载荷的观测结果。 */
 export interface PayloadObservation {
@@ -113,48 +114,99 @@ export interface PayloadObservation {
   unrecognized: boolean
 }
 
-/** 只留下记录元素。 */
-function recordsOf(value: unknown[]): Record<string, unknown>[] {
-  return value.filter(isRecord)
+/**
+ * 值里是否还有**非空**数组（可跳过给定键）。
+ *
+ * 空数组不可能藏着行，所以它不算证据：`{code, name, tags: []}` 仍然是一行数据。
+ * @param value - 候选值。
+ * @param skip - 判断某个键是否跳过（信封键 / 已看过的容器键）。
+ * @param depth - 当前深度。
+ * @returns 存在非空数组时 true。
+ */
+/** 深扫的深度上限；比 {@link MAX_PAYLOAD_DEPTH} 深得多，正常载荷不会触底。 */
+const MAX_SCAN_DEPTH = 32
+
+function hasArrayDeep(value: unknown, skip: (key: string) => boolean, depth = 0): boolean {
+  if (depth > MAX_SCAN_DEPTH) return false
+  if (Array.isArray(value)) return value.length > 0
+  if (!isRecord(value)) return false
+  return Object.entries(value).some(([key, field]) => !skip(key) && hasArrayDeep(field, skip, depth + 1))
+}
+
+/**
+ * 记录的对象字段（任意层级）里是否藏着非空数组。
+ *
+ * 直接挂在记录上的数组不算——那些会被渲染成 JSON 字段，不会丢；藏在对象里的
+ * 数组才说明「真正的行在更深的地方」，这时把整条记录压成一行只会产出一行垃圾。
+ * @param value - 候选记录。
+ * @returns 存在时 true。
+ */
+function hasArrayUnderObject(value: Record<string, unknown>): boolean {
+  const skipEnvelope = (key: string): boolean => ENVELOPE_KEYS.has(key)
+  return Object.entries(value).some(([key, field]) =>
+    !ENVELOPE_KEYS.has(key) && isRecord(field) && hasArrayDeep(field, skipEnvelope))
 }
 
 /**
  * 观测上游载荷：只回答「有没有行」「空有没有证据」「是不是不认识」。
  *
- * 规则：数组本身是行；已知容器里的非空数组/对象是行；任意数组键里的记录是行；
- * 非信封、非容器、非数组的字段让整条记录成为一行；以上都没有时，只有「已知容器
- * 为空数组」才算 `emptyEvidence`，否则是 `unrecognized`。
+ * 规则：数组本身是行；已知容器里的非空数组（含标量）是行；任意数组键里的**记录**
+ * 是行；叶子记录本身就是一行；全部容器为空且外面没藏数组时才算 `emptyEvidence`；
+ * 其余（含「行藏在对象深处」）一律 `unrecognized`，不编造行。
  * @param value - 上游结构化载荷。
  * @param depth - 当前递归深度（内部用）。
  * @returns 观测结果。
  */
 export function observePayload(value: unknown, depth = 0): PayloadObservation {
   if (Array.isArray(value)) {
-    return { rows: recordsOf(value), emptyEvidence: value.length === 0, keys: [], unrecognized: false }
+    return { rows: rowsOf(value), emptyEvidence: value.length === 0, keys: [], unrecognized: false }
   }
   if (!isRecord(value)) return { rows: [], emptyEvidence: false, keys: [], unrecognized: true }
   const keys = Object.keys(value)
+  const isPayloadKey = (key: string): boolean => (PAYLOAD_KEYS as readonly string[]).includes(key)
+  // 空容器不遮蔽兄弟：`{data: [], rows: [...]}` 有数据，必须判有数据。
+  let emptyCandidate = false
+  // 容器给了元素却全都不是数据（`[null]`、`['']`）：既不算 empty，也不许再编造行。
+  let unusableRows = false
   if (depth < MAX_PAYLOAD_DEPTH) {
     for (const key of PAYLOAD_KEYS) {
       if (!(key in value)) continue
       const child = value[key]
       if (Array.isArray(child)) {
-        return { rows: recordsOf(child), emptyEvidence: child.length === 0, keys, unrecognized: false }
+        if (child.length === 0) {
+          emptyCandidate = true
+          continue
+        }
+        const rows = rowsOf(child)
+        if (rows.length > 0) return { rows, emptyEvidence: false, keys, unrecognized: false }
+        unusableRows = true
+        continue
       }
       if (isRecord(child)) {
         const nested = observePayload(child, depth + 1)
-        if (nested.rows.length > 0 || nested.emptyEvidence) return { ...nested, keys }
+        if (nested.rows.length > 0) return { ...nested, keys }
+        // 认不出的嵌套容器不是「不可用元素」：`{data: [], result: {}}` 仍然是 empty。
+        if (nested.emptyEvidence) emptyCandidate = true
       }
     }
   }
-  // 非空兜底：任意数组键里的记录，或整条记录当一行（单对象返回值也是数据）。
+  // 非空兜底：任意数组键里的**记录**行。标量数组只认容器与顶层——否则 `tags` /
+  // `warnings` 这类辅助数组会被当成数据行，把真正的字段挤掉。
   for (const [key, candidate] of Object.entries(value)) {
     if (ENVELOPE_KEYS.has(key) || !Array.isArray(candidate)) continue
-    const rows = recordsOf(candidate)
+    const rows = candidate.filter(isRecord)
     if (rows.length > 0) return { rows, emptyEvidence: false, keys, unrecognized: false }
   }
-  const meaningful = keys.filter(key => !ENVELOPE_KEYS.has(key) && !(PAYLOAD_KEYS as readonly string[]).includes(key) && !Array.isArray(value[key]))
-  if (meaningful.length > 0) return { rows: [value], emptyEvidence: false, keys, unrecognized: false }
+  // 空证据优先于单对象兜底：`{data: [], name: 'x'}` 是「没有数据」，不是「一行 name」。
+  // 直接挂在记录上的辅助数组（`warnings` / `columns`）不阻断 empty——它们不是行。
+  if (emptyCandidate && !unusableRows && !hasArrayUnderObject(value)) {
+    return { rows: [], emptyEvidence: true, keys, unrecognized: false }
+  }
+  // 单对象返回值也是一行——只要没有对象字段里藏着数组。
+  const meaningful = keys.filter(key => !ENVELOPE_KEYS.has(key) && !isPayloadKey(key) && !Array.isArray(value[key]))
+  if (!unusableRows && meaningful.length > 0 && !hasArrayUnderObject(value)) {
+    return { rows: [value], emptyEvidence: false, keys, unrecognized: false }
+  }
   return { rows: [], emptyEvidence: false, keys, unrecognized: true }
 }
 
@@ -174,7 +226,7 @@ export function normalizeRows(value: unknown): Record<string, unknown>[] {
  * @returns 失败提示。
  */
 function unrecognizedPayloadNotice(value: unknown, keys: string[]): FtshareNotice {
-  const raw = JSON.stringify(value)
+  const raw = stringifyQuietly(value) ?? ''
   return {
     message: `上游返回成功，但没有可识别的数据容器（顶层键：${keys.join('、') === '' ? '无' : keys.join('、')}）`,
     retryable: false,

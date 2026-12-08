@@ -104,6 +104,19 @@ export function fingerprintOf(status: number | undefined, code: string | undefin
   return hashText(`${status ?? ''}|${code ?? ''}|${normalized}`)
 }
 
+/**
+ * 序列化一个值；失败（循环引用、BigInt 等）时 undefined。
+ * @param value - 任意值。
+ * @returns JSON 文本或 undefined。
+ */
+export function stringifyQuietly(value: unknown): string | undefined {
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return undefined
+  }
+}
+
 /** 把报文压成单行，避免日志/面板出现换行。 */
 function singleLine(text: string): string {
   return text.replace(/\s+/gu, ' ').trim()
@@ -147,6 +160,23 @@ function statusOfText(text: string): number | undefined {
   return leading?.[1] === undefined ? undefined : Number(leading[1])
 }
 
+/** 带这些键的 JSON 才算错误信封；`{request_id: 'abc'}` 之类的对象不许顶替文本信封。 */
+const ENVELOPE_FACT_KEYS = [
+  'message', 'error', 'detail', 'code', 'error_code', 'upstream_code', 'upstreamCode',
+  'status', 'retryable', 'required_plan', 'requiredPlan', 'plan',
+] as const
+
+/**
+ * 读结构化载荷里的错误信封：必须是带错误事实的 JSON。
+ * @param raw - JSON 文本。
+ * @returns 信封；没有错误事实时 undefined。
+ */
+function errorEnvelopeOf(raw: string): Record<string, unknown> | undefined {
+  const parsed = envelopeOf(raw)
+  if (parsed === undefined) return undefined
+  return ENVELOPE_FACT_KEYS.some(key => key in parsed) ? parsed : undefined
+}
+
 /** 尝试把报文解析成上游错误信封。 */
 function envelopeOf(raw: string): Record<string, unknown> | undefined {
   const candidates = [raw.trim()]
@@ -171,10 +201,29 @@ function envelopeOf(raw: string): Record<string, unknown> | undefined {
  */
 export function observeFailure(value: unknown): UpstreamFailure {
   const thrownStatus = statusOfThrown(value)
-  const raw = value instanceof Error ? value.message : typeof value === 'string' ? value : String(value)
-  const envelope = envelopeOf(raw)
+  const text = value instanceof Error ? value.message : typeof value === 'string' ? value : String(value)
+  // MCP 错误结果自带的 `structuredContent` 比文本更结构化，优先当信封读；无论如何
+  // 都并进 raw，模型的 `上游原文` 里看得见。
+  const detail = isRecord(value) || value instanceof Error
+    ? (value as { structuredContent?: unknown }).structuredContent
+    : undefined
+  const detailRaw = isRecord(detail) ? stringifyQuietly(detail) : undefined
+  const raw = detailRaw === undefined ? text : `${text}\n${detailRaw}`
+  // 文本是网关自己的话，结构化细节只在「带错误事实」时补缺：同名字段以文本为准，
+  // 文本没有的（例如状态码）才取细节。绝不整块替换——那会让一个 `{message}` 顶掉 403。
+  const textEnvelope = envelopeOf(text)
+  const detailEnvelope = detailRaw === undefined ? undefined : errorEnvelopeOf(detailRaw)
+  const envelope = textEnvelope === undefined
+    ? detailEnvelope
+    : detailEnvelope === undefined
+      ? textEnvelope
+      : { ...detailEnvelope, ...textEnvelope }
   if (envelope !== undefined) {
-    const message = asText(envelope.message) ?? asText(envelope.error) ?? asText(envelope.detail) ?? singleLine(stripSdkPrefix(raw))
+    // 文本信封自己的文案优先（包括把话放在 `error` 字符串里的形态）；细节只补缺。
+    const textMessage = textEnvelope === undefined
+      ? undefined
+      : asText(textEnvelope.message) ?? asText(textEnvelope.error) ?? asText(textEnvelope.detail)
+    const message = textMessage ?? asText(envelope.message) ?? asText(envelope.error) ?? asText(envelope.detail) ?? singleLine(stripSdkPrefix(raw))
     const code = asCode(envelope.code) ?? asCode(envelope.error_code)
     const status = asStatus(envelope.upstream_code) ?? asStatus(envelope.upstreamCode) ?? asStatus(envelope.status) ?? thrownStatus
     const retryable = typeof envelope.retryable === 'boolean' ? envelope.retryable : undefined
@@ -287,7 +336,7 @@ export function permissionNoticeFromPayload(tool: string, value: unknown): Ftsha
     const denied = marker || status === 401 || status === 403
     if (!denied) continue
     const message = asText(record.message) ?? asText(record.reason) ?? asText(record.detail) ?? ''
-    const raw = JSON.stringify(value)
+    const raw = stringifyQuietly(value) ?? ''
     return {
       ...code !== undefined ? { code } : status !== undefined ? { code: String(status) } : {},
       message: `上游在成功响应里标注了权限限制：${message === '' ? '（未给说明）' : message}`,

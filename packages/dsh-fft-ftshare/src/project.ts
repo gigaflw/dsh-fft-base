@@ -34,6 +34,7 @@ import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deep
 
 import type { FtshareCallResult } from './contract.js'
 import { asText, isRecord } from './errors.js'
+import { rowsOf } from './rows.js'
 
 /**
  * cordis 把 `on` 混在 `ctx` 上，其类型来自 cordis 内部的**相对路径**模块增强
@@ -140,43 +141,64 @@ const STATE_LABELS: Record<string, string> = {
   failed: '取数失败',
 }
 
-/** 读数组；非数组得空数组。 */
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
-}
-
-/** 读记录数组；过滤掉非对象元素。 */
-function asRecords(value: unknown): Record<string, unknown>[] {
-  return asArray(value).filter(isRecord)
-}
-
 /**
  * 「情报卡片」已经占用的字段；兜底渲染时要跳过，免得同一字段出现两次。
  * 形状见 `dsh-kline` 的 `_intelligence_item` / `_flow_history_items`。
  */
 const ITEM_KEYS = new Set(['title', 'value', 'change', 'detail', 'tone'])
 
+/** 行内嵌套对象序列化后的长度上限；超长留标记，明细不让一行吃掉整个预算。 */
+const NESTED_TEXT_MAX = 400
+
+/**
+ * 把一个字段渲染成文本：标量与 `null` 照写，对象/数组转紧凑 JSON。
+ *
+ * 以前只认字符串，所以 `{ title: 'PE', value: 23.5 }` 会把 23.5 直接丢掉；
+ * 嵌套对象与 `null` 也被当成「没有这个字段」。数值与嵌套结构同样是上游事实。
+ * @param value - 字段值。
+ * @returns 文本，或 undefined（`undefined` 与不可序列化的值）。
+ */
+function fieldText(value: unknown): string | undefined {
+  if (value === null) return 'null'
+  // 空白字符串不是事实；与旧的 `asText` 同口径，否则会渲染出空段或空行。
+  if (typeof value === 'string') return value.trim() === '' ? undefined : value
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : undefined
+  if (typeof value === 'boolean') return String(value)
+  if (typeof value !== 'object') return undefined
+  let json: string | undefined
+  try {
+    json = JSON.stringify(value)
+  } catch {
+    return undefined
+  }
+  if (json === undefined) return undefined
+  return json.length <= NESTED_TEXT_MAX ? json : `${json.slice(0, NESTED_TEXT_MAX)}…`
+}
+
 /**
  * 把一条记录渲染成一行。
+ *
+ * 情报卡片的 `title` / `value` / `change` / `detail` 先写（顺序固定、带业务标签），
+ * 其余字段随后全部摊开——嵌套对象与 `null` 也在内。以前这些字段被静默丢掉，
+ * 模型会以为这一行只有那几列。
  * @param row - 明细行。
  * @param label - 是否给 value 加「净额」、change 加「占比」这类业务标签。
  * @returns 一行文本，或 undefined（整行没有任何可读字段）。
  */
 function itemLine(row: Record<string, unknown>, label: boolean): string | undefined {
-  const value = asText(row.value)
-  const change = asText(row.change)
+  const value = fieldText(row.value)
+  const change = fieldText(row.change)
   const parts = [
-    asText(row.title),
+    fieldText(row.title),
     value === undefined ? undefined : label ? `净额 ${value}` : value,
     change === undefined ? undefined : label ? `占比 ${change}` : change,
-    asText(row.detail),
+    fieldText(row.detail),
   ].filter((part): part is string => part !== undefined)
-  if (parts.length === 0) {
-    // 不是情报卡片（例如原始 K 线行）就如实摊开标量字段，总比什么都不显示强。
-    for (const [key, field] of Object.entries(row)) {
-      if (ITEM_KEYS.has(key) || field === null || field === undefined || typeof field === 'object') continue
-      parts.push(`${key} ${String(field)}`)
-    }
+  for (const [key, field] of Object.entries(row)) {
+    if (ITEM_KEYS.has(key)) continue
+    const rendered = fieldText(field)
+    if (rendered === undefined) continue
+    parts.push(`${key} ${rendered}`)
   }
   return parts.length === 0 ? undefined : parts.join(' · ')
 }
@@ -270,17 +292,13 @@ export function renderGenericPayload(payload: unknown): string | undefined {
    */
   const walk = (value: unknown, prefix: string, depth: number): void => {
     if (Array.isArray(value)) {
-      const rows = value.filter(isRecord)
-      if (value.length === 0) {
+      // 与取数平面共用 `rowsOf`：标量成行、`null`/空白跳过，两个平面口径一致。
+      const rows = rowsOf(value)
+      if (rows.length === 0) {
         lines.push(`${prefix}：无数据`)
         return
       }
-      if (rows.length === 0) {
-        lines.push(`${prefix}（${value.length} 条）：${value.map(item => String(item)).join('、')}`)
-        return
-      }
-      const rendered = renderItems(rows, false)
-      lines.push(`${prefix}（${value.length} 条）`, ...rendered)
+      lines.push(`${prefix}（${rows.length} 条）`, ...renderItems(rows, false))
       return
     }
     if (isRecord(value)) {
