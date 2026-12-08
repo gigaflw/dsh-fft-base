@@ -7,6 +7,24 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.4] - 2026-12-08
+
+`ftshare` 两处修正：判定逻辑不再把标量数组与空容器当成缺失、把数字与嵌套字段丢掉；结果被截断时提示改为指向官方 Python SDK。
+`0.4.5` 与 `0.4.6` 分别随 v1.5.2、v1.5.3 定版后未推送到远端、也未发布到 npm，内容一并包含在本版（npm 上从 0.4.4 直接到 0.4.7）。
+`settings` 与 `plot` 本次没有改动，不出现在本节。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-ftshare` 0.4.7
+
+### Changed
+
+- 结果被截断时，提示改为指向官方 Python SDK `ftshare`，不再只给数据量说明。
+
+### Fixed
+
+- 标量数组与空容器的判定修正：数字与嵌套字段不再被当作缺失丢掉。
+
 ## [1.5.3] - 2026-12-07
 
 `ftshare` 的随包接口目录与接口表追上上游本轮更新：目录从 256 条同步到 281 条，19 个同名接口的入参变化
@@ -272,4 +290,5 @@ registry 上的包，因此「没改的包不出现在本段」等价于「它�
 [1.2.0]: https://github.com/gigaflw/dsh-fft-base/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/gigaflw/dsh-fft-base/compare/v0.1.0...v1.1.0
 [0.1.0]: https://github.com/gigaflw/dsh-fft-base/releases/tag/v0.1.0
+[1.5.4]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.3...v1.5.4
 [1.5.0]: https://github.com/gigaflw/dsh-fft-base/compare/v1.4.2...v1.5.0
