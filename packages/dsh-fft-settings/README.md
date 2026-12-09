@@ -93,7 +93,7 @@ const result = await apiKey.configureAndTest(userInput)
 
 每请求超时 8 秒，一轮最多两次顺序请求；无自动重试，响应体上限 128 KiB，禁止跟随重定向。目前没有找到公开且有契约的 FTShare health／专用凭据验证端点，本插件不宣称执行了独立 health API。
 
-官方参数与响应格式：[股票K线](https://market.ft.tech/gateway/doc/p/owq0364i)、[股票历史分钟行情](https://market.ft.tech/gateway/doc/p/z9lsvrvu)。新增探测必须核对官方契约并补测试。
+官方参数与响应格式：[股票K线](https://ftai.chat/ftshare-gateway/doc/p/owq0364i)、[股票历史分钟行情](https://ftai.chat/ftshare-gateway/doc/p/z9lsvrvu)。新增探测必须核对官方契约并补测试。
 
 ## 变更、来源与并发
 
