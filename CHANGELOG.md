@@ -7,6 +7,19 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.5] - 2026-12-09
+
+`settings` 与 `ftshare` 的用户可见链接改到新官网首页：申请 API Key 的入口和 403/429 的升级提示都不再指向 `/ftshare`。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-ftshare` 0.4.8
+- `@dsh-ft/dsh-fft-settings` 0.7.4
+
+### Fixed
+
+- 申请 Key 与升级提示的 FtShare 链接改到新官网首页。
+
 ## [1.5.4] - 2026-12-08
 
 `ftshare` 两处修正：判定逻辑不再把标量数组与空容器当成缺失、把数字与嵌套字段丢掉；结果被截断时提示改为指向官方 Python SDK。
@@ -292,3 +305,4 @@ registry 上的包，因此「没改的包不出现在本段」等价于「它�
 [0.1.0]: https://github.com/gigaflw/dsh-fft-base/releases/tag/v0.1.0
 [1.5.4]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.3...v1.5.4
 [1.5.0]: https://github.com/gigaflw/dsh-fft-base/compare/v1.4.2...v1.5.0
+[1.5.5]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.4...v1.5.5
