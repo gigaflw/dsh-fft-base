@@ -13,7 +13,7 @@ export const FTSHARE_API_KEY_REF = 'FTSHARE_API_KEY' as const
  * 来源 dsh-fft、媒介 AI、计划 dsh：站点按这三个维度归因，缺一项就少一个维度；
  * 卡片与一次性提示共用这一条地址，不要在别处另写一份。
  */
-export const FTSHARE_API_KEY_APPLY_URL = 'https://ftai.chat/ftshare?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh' as const
+export const FTSHARE_API_KEY_APPLY_URL = 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh' as const
 /**
  * 网关请求上的渠道归因参数：与上面的落地页三件套同口径（来源 dsh-fft、媒介 AI、计划 dsh）。
  *

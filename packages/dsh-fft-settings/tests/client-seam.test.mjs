@@ -189,7 +189,7 @@ test('both built-in cards register through the same slot and sort by ascending o
 
 test('the API Key apply link carries the dsh-fft attribution and lives in one constant', async () => {
   const url = new URL(FTSHARE_API_KEY_APPLY_URL)
-  assert.equal(url.origin + url.pathname, 'https://ftai.chat/ftshare')
+  assert.equal(url.origin + url.pathname, 'https://ftai.chat/')
   // The site attributes source / medium / campaign from these three; losing any
   // one silently drops a reporting dimension, so they are pinned here rather
   // than left to the page URL.

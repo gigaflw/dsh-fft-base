@@ -29,7 +29,7 @@ export const FTSHARE_DATA_ROUTE = '/api/ftshare-data' as const
  * （仅 `denied` 带）。`utm_*` 三件套与设置页入口同口径（来源 dsh-fft、媒介 AI、
  * 计划 dsh）：站点据此把「从插件来的访问」和自然流量分开。
  */
-export const FTSHARE_UPGRADE_URL = 'https://ftai.chat/ftshare?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh' as const
+export const FTSHARE_UPGRADE_URL = 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh' as const
 
 /**
  * 一次取数的四态结局。

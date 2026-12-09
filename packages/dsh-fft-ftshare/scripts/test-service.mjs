@@ -15,7 +15,7 @@ import { createFtshareTransport, errorOfResult } from '../lib/transport.js'
 // 升级入口：FTShare 落地页 + UTM 三件套；缺任一项站点就少一个归因维度。
 {
   const url = new URL(FTSHARE_UPGRADE_URL)
-  assert.equal(url.origin + url.pathname, 'https://ftai.chat/ftshare')
+  assert.equal(url.origin + url.pathname, 'https://ftai.chat/')
   assert.equal(url.searchParams.get('utm_source'), 'dsh-fft')
   assert.equal(url.searchParams.get('utm_medium'), 'AI')
   assert.equal(url.searchParams.get('utm_campaign'), 'dsh')
