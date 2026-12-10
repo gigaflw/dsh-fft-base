@@ -7,7 +7,18 @@
  * styles another card's markup.
  */
 export const API_KEY_CARD_CSS = `
-.ftshare-settings .ftshare-eyebrow { color:var(--ftshare-accent-on-surface); font-size:11px; letter-spacing:.12em; }
+.ftshare-settings .ftshare-section-head { display:flex; align-items:center; gap:10px; margin:0 0 14px; }
+.ftshare-settings .ftshare-section-title { font-size:18px; line-height:1.3; margin:0; }
+.ftshare-settings .ftshare-section-state { margin-left:auto; font-size:12px; color:var(--ftshare-muted); }
+.ftshare-settings .ftshare-state-ok { color:var(--dsw-alias-state-success-primary); }
+.ftshare-settings .ftshare-state-warn { color:var(--dsw-alias-state-warn-primary); }
+.ftshare-settings .ftshare-state-optional,.ftshare-settings .ftshare-state-neutral,.ftshare-settings .ftshare-state-unknown { color:var(--ftshare-muted); }
+.ftshare-settings .ftshare-test-details { margin-top:14px; border-top:1px dashed var(--ftshare-border); padding-top:10px; }
+.ftshare-settings .ftshare-test-details > summary { cursor:pointer; list-style:none; color:var(--ftshare-muted); font-size:11.5px; user-select:none; }
+.ftshare-settings .ftshare-test-details > summary::-webkit-details-marker { display:none; }
+.ftshare-settings .ftshare-test-details > summary::before { content:'›'; display:inline-block; margin-right:5px; transition:transform .15s ease; }
+.ftshare-settings .ftshare-test-details[open] > summary::before { transform:rotate(90deg); }
+.ftshare-settings .ftshare-test-details .ftshare-card { margin-top:9px; }
 .ftshare-settings .ftshare-card { padding:22px; background:var(--ftshare-panel); border:0.5px solid var(--ftshare-border); border-radius:var(--dsw-radius-xl); margin-top:16px; }
 .ftshare-settings label { display:block; font-weight:500; }
 .ftshare-settings input { width:100%; height:32px; border:0.5px solid var(--ftshare-control); border-radius:var(--dsw-radius-md); padding:0 12px; background:var(--ftshare-input); color:inherit; font:inherit; }
