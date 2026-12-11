@@ -39,12 +39,21 @@ export const API_KEY_METHODS = ['describe', 'set', 'clear', 'configureAndTest', 
 export type ApiKeyMethod = typeof API_KEY_METHODS[number]
 export type SubscribeChanges = (listener: () => void) => () => void
 export interface CredentialStatus { configured: boolean; writable: boolean; source?: string }
-export type ProbeState = 'available' | 'auth_required' | 'auth_failed' | 'permission_denied' | 'quota_exceeded' | 'rate_limited' | 'network_error' | 'timeout' | 'upstream_error' | 'invalid_response' | 'not_run'
+export type ProbeState = 'available' | 'auth_required' | 'auth_failed' | 'permission_denied' | 'permission_limited' | 'quota_exceeded' | 'rate_limited' | 'network_error' | 'timeout' | 'upstream_error' | 'invalid_response' | 'not_run'
+export type ValidationStatus = 'not_tested' | 'not_run' | 'passed' | 'limited' | 'key_invalid' | 'partial' | 'failed' | 'superseded'
 export interface ProbeResult { status: ProbeState; message: string }
+/**
+ * 一次验证的三项结论。
+ *
+ * `remote` 与 `apiKey` 来自同一次基础接口请求（2026-12 起）：HTTP 401 表示
+ * 服务在应答、Key 未通过认证，不能把这两件事混成一项。`minutes` 是历史分钟
+ * 行情的套餐权限，免费档不含；它不是 Key 有效性的一部分，所以单独一项。
+ */
 export interface ValidationResult {
-  status: 'not_tested' | 'not_run' | 'passed' | 'partial' | 'failed' | 'superseded'
+  status: ValidationStatus
   remote: ProbeResult
   apiKey: ProbeResult
+  minutes?: ProbeResult
   testedAt?: string
 }
 export interface ApiKeyStatus extends CredentialStatus {
@@ -65,7 +74,7 @@ export function normalizeApiKey(input: string): string {
   return value
 }
 export function untested(status: 'not_tested' | 'not_run' | 'superseded' = 'not_tested', message = '尚未测试'): ValidationResult {
-  return { status, remote: { status: 'not_run', message }, apiKey: { status: 'not_run', message } }
+  return { status, remote: { status: 'not_run', message }, apiKey: { status: 'not_run', message }, minutes: { status: 'not_run', message } }
 }
 /** Everything the browser adapter may call; `resolve`/`createEnvironment` are not here. */
 export interface ApiKeyPublicApi {

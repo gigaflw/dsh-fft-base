@@ -59,5 +59,14 @@ export class FtshareSettingsModel {
   }
 }
 function validationMessage(status: string): string {
-  return ({ passed: '远端服务正常，API Key 验证通过', partial: '远端服务正常，请查看 API Key 检查结果', failed: '测试未通过，请查看分项结果', not_run: '未执行测试，请先确认凭据配置', superseded: '凭据已变化，请重新测试', not_tested: '尚未测试' } as Record<string, string>)[status] ?? '请查看分项结果'
+  return ({
+    passed: '远端服务正常，API Key 验证通过',
+    limited: 'API Key 有效；分钟行情需付费档',
+    key_invalid: 'API Key 未通过认证，请检查或重新获取',
+    partial: '远端服务正常，请查看分项结果',
+    failed: '测试未通过，请查看分项结果',
+    not_run: '未执行测试，请先确认凭据配置',
+    superseded: '凭据已变化，请重新测试',
+    not_tested: '尚未测试',
+  } as Record<string, string>)[status] ?? '请查看分项结果'
 }

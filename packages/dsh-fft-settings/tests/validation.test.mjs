@@ -42,13 +42,24 @@ test('documented GET contracts, small limits, key on both probes, redirects disa
   assert.ok(!JSON.stringify(report).includes('test-secret'))
   assert.ok(!JSON.stringify(report).includes('ts_millis'))
 })
-test('key verification can fail while the remote is healthy, including HTTP 200 error envelopes', async () => {
+test('a paid-tier gap keeps the key valid and only limits the minute item', async () => {
   let calls = 0
   const report = await probeApiKey('test-secret', new AbortController().signal, async () => ++calls === 1 ? response() : response(null, 403, '套餐权限不足 test-secret'))
-  assert.equal(report.status, 'partial')
+  assert.equal(calls, 2)
+  assert.equal(report.status, 'limited')
   assert.equal(report.remote.status, 'available')
-  assert.equal(report.apiKey.status, 'permission_denied')
+  assert.equal(report.apiKey.status, 'available')
+  assert.equal(report.minutes.status, 'permission_denied')
   assert.ok(!JSON.stringify(report).includes('test-secret'))
+})
+test('route_not_allowed is a free-tier boundary, not a key failure', async () => {
+  let calls = 0
+  const report = await probeApiKey('test-secret', new AbortController().signal, async () => ++calls === 1 ? response() : new Response(JSON.stringify({ code: 403, data: { reason: '当前套餐无权访问该接口' }, msg: 'route_not_allowed' }), { status: 403 }))
+  assert.equal(calls, 2)
+  assert.equal(report.status, 'limited')
+  assert.equal(report.apiKey.status, 'available')
+  assert.equal(report.minutes.status, 'permission_limited')
+  assert.equal(report.minutes.message, '免费档不含，付费档可用')
 })
 test('minute probe obeys live lowercase adjustment and inclusive Beijing calendar-day limits', async () => {
   for (const now of [Date.parse('2026-09-16T15:59:59.999Z'), Date.parse('2026-09-16T16:00:00Z'), Date.parse('2026-09-16T09:30:00Z')]) {
@@ -68,19 +79,29 @@ test('minute probe obeys live lowercase adjustment and inclusive Beijing calenda
 test('parameter rejection is actionable and never reports that the key is invalid', async () => {
   let calls = 0
   const report = await probeApiKey('test-secret', new AbortController().signal, async () => ++calls === 1 ? response([]) : response(null, 400, 'sensitive response test-secret', 400))
-  assert.equal(report.apiKey.status, 'invalid_response')
-  assert.match(report.apiKey.message, /请求参数.*400/)
-  assert.match(report.apiKey.message, /不代表 Key 无效/)
+  assert.equal(report.apiKey.status, 'available')
+  assert.equal(report.minutes.status, 'invalid_response')
+  assert.match(report.minutes.message, /请求参数.*400/)
+  assert.match(report.minutes.message, /不代表 Key 无效/)
   assert.ok(!JSON.stringify(report).includes('test-secret'))
 })
-for (const [status, message, expected] of [[401, 'api_key_invalid test-secret', 'auth_failed'], [403, 'missing key', 'auth_required'], [403, 'forbidden', 'permission_denied'], [429, 'too many', 'rate_limited'], [403, 'quota', 'quota_exceeded'], [503, 'oops', 'upstream_error']]) {
-  test(`key endpoint HTTP ${status} ${expected} does not negate remote health`, async () => {
+for (const [status, message, expected, overall] of [
+  [401, 'api_key_invalid test-secret', 'auth_failed', 'failed'],
+  [403, 'missing key', 'auth_required', 'failed'],
+  [403, 'forbidden', 'permission_denied', 'limited'],
+  [429, 'too many', 'rate_limited', 'limited'],
+  [403, 'temporarily_banned', 'rate_limited', 'limited'],
+  [403, 'quota', 'quota_exceeded', 'limited'],
+  [503, 'oops', 'upstream_error', 'limited'],
+]) {
+  test(`minute endpoint HTTP ${status} ${expected} does not negate the key`, async () => {
     let calls = 0
     const report = await probeApiKey('test-secret', new AbortController().signal, async () => ++calls === 1 ? response([]) : response(null, status, message, status))
     assert.equal(calls, 2)
     assert.equal(report.remote.status, 'available')
-    assert.equal(report.apiKey.status, expected)
-    assert.equal(report.status, 'partial')
+    assert.equal(report.apiKey.status, 'available')
+    assert.equal(report.minutes.status, expected)
+    assert.equal(report.status, overall)
     assert.ok(!JSON.stringify(report).includes('test-secret'))
   })
 }
@@ -90,22 +111,24 @@ test('holidays, closed markets and delayed data do not invalidate successful che
     assert.equal(report.status, 'passed')
     assert.equal(report.remote.status, 'available')
     assert.equal(report.apiKey.status, 'available')
-    assert.equal(report.apiKey.message, 'API Key 验证通过')
+    assert.equal(report.apiKey.message, 'API Key 有效')
   }
 })
 test('malformed envelopes, upstream errors and oversized responses are not healthy', async () => {
-  for (const [factory, expected] of [
-    [() => response(null), 'invalid_response'],
-    [() => new Response('<html>test-secret</html>'), 'invalid_response'],
-    [() => new Response('x'.repeat(130 * 1024)), 'invalid_response'],
-    [() => response(null, 503, 'down', 503), 'upstream_error'],
-    [() => response(null, 403, 'forbidden', 403), 'permission_denied'],
+  for (const [factory, expected, remote] of [
+    [() => response(null), 'not_run', 'invalid_response'],
+    [() => new Response('<html>test-secret</html>'), 'not_run', 'invalid_response'],
+    [() => new Response('x'.repeat(130 * 1024)), 'not_run', 'invalid_response'],
+    [() => response(null, 503, 'down', 503), 'not_run', 'upstream_error'],
+    // A 4xx still means the gateway answered: the service is up, only the credential is not.
+    [() => response(null, 403, 'forbidden', 403), 'permission_denied', 'available'],
   ]) {
     let calls = 0
     const report = await probeApiKey('test-secret', new AbortController().signal, async () => { calls++; return factory() })
     assert.equal(calls, 1)
-    assert.equal(report.remote.status, expected)
-    assert.equal(report.apiKey.status, 'not_run')
+    assert.equal(report.apiKey.status, expected)
+    assert.equal(report.remote.status, remote)
+    assert.equal(report.minutes.status, 'not_run')
   }
 })
 test('a successful HTTP response with missing or failed business status does not validate the key', async () => {
@@ -113,14 +136,25 @@ test('a successful HTTP response with missing or failed business status does not
     let calls = 0
     const report = await probeApiKey('test-secret', new AbortController().signal, async () => ++calls === 1 ? response([]) : new Response(JSON.stringify(payload)))
     assert.equal(report.remote.status, 'available')
-    assert.notEqual(report.apiKey.status, 'available')
+    assert.equal(report.apiKey.status, 'available')
+    assert.notEqual(report.minutes.status, 'available')
   }
 })
-test('with a key the remote probe is authenticated, so auth failures belong to the key; anonymous 401 stays a transport rejection', async () => {
-  const keyed = await probeApiKey('test-secret', new AbortController().signal, async () => response(null, 401, 'api_key_invalid', 401))
-  assert.equal(keyed.remote.status, 'auth_failed')
-  assert.equal(keyed.apiKey.status, 'not_run')
-  assert.equal(keyed.status, 'failed')
+test('a temporarily banned exit IP is a rate limit, not a key verdict', async () => {
+  const report = await probeApiKey('test-secret', new AbortController().signal, async () => response(null, 403, 'temporarily_banned', 403))
+  assert.equal(report.remote.status, 'available')
+  assert.equal(report.apiKey.status, 'rate_limited')
+  assert.equal(report.minutes.status, 'not_run')
+  assert.equal(report.status, 'failed')
+})
+test('HTTP 401 belongs to the key: the service is reachable and the key is invalid', async () => {
+  let calls = 0
+  const keyed = await probeApiKey('test-secret', new AbortController().signal, async () => { calls++; return response(null, 401, 'api_key_malformed', 401) })
+  assert.equal(calls, 1)
+  assert.equal(keyed.remote.status, 'available')
+  assert.equal(keyed.apiKey.status, 'auth_failed')
+  assert.equal(keyed.minutes.status, 'not_run')
+  assert.equal(keyed.status, 'key_invalid')
 
   const anonymous = await probeApiKey(undefined, new AbortController().signal, async (_url, init) => {
     assert.equal(init.headers.FTSHARE_API_KEY, undefined)
@@ -139,6 +173,7 @@ test('missing key still checks the remote anonymously and never checks key authe
   assert.equal(calls, 1)
   assert.equal(report.remote.status, 'available')
   assert.equal(report.apiKey.status, 'auth_required')
+  assert.equal(report.minutes.status, 'not_run')
   assert.equal(report.status, 'partial')
 })
 test('network errors are classified without leaking their message; cancelled requests do not continue', async () => {

@@ -54,42 +54,46 @@ const result = await apiKey.configureAndTest(userInput)
 // {
 //   save: { status: 'saved', message: '已保存到 DSH 凭据存储' },
 //   validation: {
-//     status: 'partial',
+//     status: 'limited',
 //     remote: { status: 'available', message: '远端服务正常' },
-//     apiKey: { status: 'auth_failed', message: 'API Key 未通过认证' },
-//     testedAt: '2026-09-16T00:00:00.000Z'
+//     apiKey: { status: 'available', message: 'API Key 有效' },
+//     minutes: { status: 'permission_limited', message: '免费档不含，付费档可用' },
+//     testedAt: '2026-12-11T00:00:00.000Z'
 //   }
 // }
 ```
 
 - `save.status`：`saved` / `failed`。失败代码为 `invalid_input`、`read_only`、`save_failed`，保存失败不测试。
-- `validation.status`：`not_tested` / `not_run` / `passed` / `partial` / `failed` / `superseded`。
-- 分项状态：`available`、`auth_required`、`auth_failed`、`permission_denied`、`quota_exceeded`、`rate_limited`、`network_error`、`timeout`、`upstream_error`、`invalid_response`、`not_run`。
-- `remote` 是远端服务结果，`apiKey` 是 Key 验证结果；`testedAt` 是本次探测起始时间。成功响应中的空数组也算通过，节假日或收盘不影响判定。
+- `validation.status`：`not_tested` / `not_run` / `passed` / `limited` / `key_invalid` / `partial` / `failed` / `superseded`。三档结论是 `passed`（Key 有效且分钟可用）、`limited`（Key 有效但分钟未开通/未确认）、`key_invalid`（401）；`partial` 只留给未配置 Key，`failed` 是服务或结果异常。
+- 分项状态：`available`、`auth_required`、`auth_failed`、`permission_denied`、`permission_limited`、`quota_exceeded`、`rate_limited`、`network_error`、`timeout`、`upstream_error`、`invalid_response`、`not_run`。
+- `remote` 是网关是否在应答，`apiKey` 是 Key 是否被接受，`minutes` 是历史分钟行情的套餐权限；`testedAt` 是本次探测起始时间。成功响应中的空数组也算通过，节假日或收盘不影响判定。
 - 保存成功后，网络、权限或认证失败只影响 `validation`，不撤销 Key。若 RPC 中断而没有结果，客户端不能断言保存失败，应重新读取配置，再测试当前连接。
 - 验证只保存在内存，重启后是“未测试”；不存储原始行情响应。
 
-### 两项检测，最多两个请求
+### 三项检测，最多两个请求
 
-| 结果字段 | 检测目的 | 固定请求 | 是否携带 Key |
+| 结果字段 | 检测目的 | 固定请求 | 何时执行 |
 | --- | --- | --- | --- |
-| `validation.remote` | 远端服务是否正常 | `GET https://market.ft.tech/gateway/api/v1/market/data/stock-candlesticks` | 配置了 Key 时携带；未配置时匿名 |
-| `validation.apiKey` | 当前 Key 是否通过认证 | `GET https://market.ft.tech/gateway/api/v2/market/data/stock_minutes` | 使用 `FTSHARE_API_KEY` 请求头 |
+| `validation.remote` | 网关是否在应答 | 与 `apiKey` 同一次日 K 请求 | 总是（未配置 Key 时发匿名请求） |
+| `validation.apiKey` | 当前 Key 是否被接受 | `GET https://market.ft.tech/gateway/api/v1/market/data/stock-candlesticks` | 总是 |
+| `validation.minutes` | 分钟行情这个付费能力是否开通 | `GET https://market.ft.tech/gateway/api/v2/market/data/stock_minutes` | 仅当 Key 被接受 |
 
-远端检查也携带 Key：网关的匿名额度按出口 IP 计（500 次／24 小时），用尽后未携带 Key 的请求一律 429。若远端检查仍走匿名，用户在已经配好可用 Key 的情况下会看到「请求受限、Key 未验证」，把 Key 问题和服务额度问题混在一起。携带 Key 后远端检查照旧只看 HTTP／业务码与 `data` 数组，认证与权限失败按下面规则归到 Key 上。
+先带 Key 打日 K：401 直接判 Key 无效，不再请求分钟接口（一轮 1 次）；200 才继续验分钟行情（一轮 2 次）。远端与 Key 合并到同一次请求，是因为 401 已经同时回答了两件事：网关在应答、Key 不对。分开请求会让“Key 填错”看起来像“服务挂了”，也会把匿名额度（500 次／24 小时，按出口 IP 计）和服务可用性混在一起。未配置 Key 时仍发匿名请求，此时 401／403 只记 `upstream_error`，不指控 Key。
 
 日 K 请求使用 `600519.SH`、day、不复权、最近 30 天、`limit=2`；历史分钟请求使用同一股票、1 分钟、不复权、最近 24 小时、`limit=1`。服务端实际限制为包含首尾的三个北京时间自然日，而非滚动 72 小时；24 小时最多覆盖两个自然日。`adjust_kind` 使用实测接受的小写 `none`；文档中的 `None` 会被实际接口以 HTTP 400 拒绝。参数固定，不查交易日历、不回溯补数据、不验证 OHLC 字段。
 
 **成功条件是 HTTP 成功、业务 `code=200` 且 `data` 为数组；数组为空同样通过。** 本插件检查服务和认证结果，不检查行情数据完整性。HTTP 200 中的业务失败、错误响应结构不能当作成功。响应中的行情不公开返回、不持久化。
 
-- 远端正常、Key 通过：`status=passed`；两项均为 `available`。
-- 远端正常、Key 无效／未配置／受限：`status=partial`；`remote` 仍为 `available`，检查 `apiKey.status` 获取原因。不能把 `partial` 当作 Key 验证通过。
-- 远端检查失败：`status=failed`；有 Key 时跳过验证，`apiKey.status=not_run`，不把服务故障归咎于 Key。
-- 远端检查携带 Key 时，其 401／403 按认证、权限、额度原因分类；400／422 仍提示参数被拒，不代表 Key 无效。未配置 Key 的匿名远端检查遇到 401／403 记 `upstream_error`（服务拒绝匿名访问），不据此指控 Key。
-- 未配置 Key：仍执行匿名远端检查，Key 项显示 `auth_required` / “未配置 API Key”，不发送分钟请求。
-- 明确的 401 认证错误显示“API Key 未通过认证”；权限、额度、限流等保留独立原因，不能一律判为 Key 无效，也不能据此宣称认证成功。
+- 日 K 401：`status=key_invalid`；`remote=available`（网关应答了）、`apiKey=auth_failed`、`minutes=not_run`。
+- 日 K 200、分钟 200：`status=passed`。
+- 日 K 200、分钟非 200：`status=limited`；`apiKey=available`，`minutes` 记原因。403 `route_not_allowed` 是免费档不含该接口（官方套餐表：历史分钟从基础版起），不是 Key 失败；429／超时等只说明分钟权限暂时无法确认。
+- 日 K 200、分钟 401：结果自相矛盾，`status=failed`，提示重试。
+- 日 K 非 200／401（4xx、5xx、超时、网络错误）：`status=failed`，`apiKey` 记原因，`minutes=not_run`；不把服务故障归咎于 Key。
+- 未配置 Key：匿名远端检查；`status=partial`，`apiKey=auth_required`，`minutes=not_run`。
 
-截至 2026-09-16 的无密钥／无效样例核查：日 K 不传 Key 或传明显无效 Key 均返回数据，**日 K 成功不能证明 Key 有效**；历史分钟不传 Key 返回 401 `api_key_header_missing`，明显无效 Key 返回 401 `api_key_malformed`。不根据“免费”标签推断免鉴权。检测 Key 时必须携带当前 Key；如果未来上游分钟接口改为完全匿名且忽略 Key，就必须改用明确要求鉴权的接口，不能将匿名成功判为 Key 有效。
+2026-12-11 复测：日 K 匿名 200，带格式非法 Key 返回 401 `api_key_malformed`；历史分钟匿名或免费档返回 403 `route_not_allowed`（信封 `msg`），免费档的 `data.reason` 提示当前套餐无权访问。所以 Key 有效性看 401，套餐档位看 403 的 `route_not_allowed`，两者不能合并判定；日 K 成功（无论匿名还是带 Key）只证明接口可用，Key 是否被接受要看它带 Key 时的状态码。上游改过“日 K 带无效 Key 也返回数据”的行为，旧记录不再适用。
+
+同一轮还观测到：出口 IP 的匿名额度用尽后，无 Key 或格式非法 Key 的请求会先收到 403 `temporarily_banned`（临时限制，带等待时长），与 Key 无关。判定必须先认 `msg` 再认状态码，把它归为限流；否则会把“IP 被限”误报成“Key 无效”。
 
 每请求超时 8 秒，一轮最多两次顺序请求；无自动重试，响应体上限 128 KiB，禁止跟随重定向。目前没有找到公开且有契约的 FTShare health／专用凭据验证端点，本插件不宣称执行了独立 health API。
 

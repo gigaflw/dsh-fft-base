@@ -78,18 +78,20 @@ export function ApiKeyCard({ api, subscribeChanges }: { readonly api: ApiKeyPubl
     })
   }
   const disabled = busy || !status?.writable
+  const validationStatus = status?.validation.status
+  const validKey = validationStatus === 'passed' || validationStatus === 'limited'
   const keyState = status === undefined
     ? 'unknown'
     : !status.configured
       ? 'warn'
-      : status.validation.status === 'passed'
+      : validKey
         ? 'ok'
-        : status.validation.status === 'failed'
+        : validationStatus === 'key_invalid' || validationStatus === 'failed'
           ? 'warn'
           : 'neutral'
-  const keyStateText = status === undefined ? '状态待确认' : !status.configured ? '! 未就绪' : status.validation.status === 'passed' ? '✓ 已就绪' : status.validation.status === 'failed' ? '! 需要处理' : '待验证'
-  const testTone = status?.validation.status === 'passed' ? 'ok' : status?.validation.status === 'failed' || status?.validation.status === 'partial' ? 'warn' : 'muted'
-  const testText = status?.validation.status === 'passed' ? '通过' : status?.validation.status === 'failed' ? '失败' : status?.validation.status === 'partial' ? '部分通过' : '未测试'
+  const keyStateText = status === undefined ? '状态待确认' : !status.configured ? '! 未就绪' : validKey ? '✓ 已就绪' : validationStatus === 'key_invalid' ? '! Key 无效' : validationStatus === 'failed' ? '! 需要处理' : '待验证'
+  const testTone = validKey ? 'ok' : validationStatus === 'key_invalid' || validationStatus === 'failed' ? 'warn' : 'muted'
+  const testText = validKey ? '通过' : validationStatus === 'key_invalid' ? 'Key 无效' : validationStatus === 'failed' ? '失败' : validationStatus === 'partial' ? '未验证' : '未测试'
   const configure = async () => { if (await model.configureAndTest(draft)) setDraft('') }
   return <>
     <style>{API_KEY_CARD_CSS}</style>
@@ -132,6 +134,7 @@ export function ApiKeyCard({ api, subscribeChanges }: { readonly api: ApiKeyPubl
       {save && <div className="ftshare-result"><dt>本次保存</dt><dd>{save.message}</dd></div>}
       <div className="ftshare-result"><dt>远端服务</dt><dd>{status?.validation.remote.message ?? '状态待确认'}</dd></div>
       <div className="ftshare-result"><dt>API Key</dt><dd>{status?.validation.apiKey.message ?? '状态待确认'}</dd></div>
+      <div className="ftshare-result"><dt>分钟行情</dt><dd>{status?.validation.minutes?.message ?? '未验证'}</dd></div>
       {status?.validation.testedAt && <div className="ftshare-result"><dt>测试时间</dt><dd>{new Date(status.validation.testedAt).toLocaleString()}</dd></div>}
     </dl><small>节假日或收盘后的空数据不影响验证。</small></div>}
     {message && <p role="status">{message}</p>}{statusError && <p className="ftshare-error" role="alert">{statusError}</p>}
