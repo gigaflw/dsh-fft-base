@@ -7,6 +7,17 @@ import { createSettingsTransport } from '../../core/client-transport.js'
 import type { FtshareSettingsShellContext } from '../../core/shell.js'
 import { API_KEY_CARD_CSS } from './styles.js'
 
+/** Remember whether the user collapsed the test-result panel. */
+const TEST_RESULTS_COLLAPSED_KEY = 'dsh-fft.api-key.test-results.collapsed.v1'
+
+function readTestResultsOpen(): boolean {
+  try { return globalThis.localStorage?.getItem(TEST_RESULTS_COLLAPSED_KEY) !== '1' } catch { return true }
+}
+
+function writeTestResultsOpen(open: boolean): void {
+  try { globalThis.localStorage?.setItem(TEST_RESULTS_COLLAPSED_KEY, open ? '0' : '1') } catch { /* storage is optional */ }
+}
+
 /**
  * Browser context this card requires: the shell's slots service plus the
  * invalidations that make a cached credential status stale.
@@ -44,22 +55,40 @@ export function ApiKeyCard({ api, subscribeChanges }: { readonly api: ApiKeyPubl
   const model = useMemo(() => new FtshareSettingsModel(api), [api])
   const { status, busy, message, statusError, save } = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot)
   const [draft, setDraft] = useState('')
+  const [highlight, setHighlight] = useState(false)
+  const [testResultsOpen, setTestResultsOpen] = useState(readTestResultsOpen)
   useEffect(() => model.connect(subscribeChanges), [model, subscribeChanges])
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onRuntimeReady = () => { if (!status?.configured) setHighlight(true) }
+    window.addEventListener('dsh-fft:runtime-ready', onRuntimeReady)
+    return () => window.removeEventListener('dsh-fft:runtime-ready', onRuntimeReady)
+  }, [status?.configured])
+  useEffect(() => { if (status?.configured) setHighlight(false) }, [status?.configured])
+  const toggleTestResults = () => {
+    setTestResultsOpen(previous => {
+      const next = !previous
+      writeTestResultsOpen(next)
+      return next
+    })
+  }
   const disabled = busy || !status?.writable
   const keyState = status === undefined
     ? 'unknown'
     : !status.configured
-      ? 'optional'
+      ? 'warn'
       : status.validation.status === 'passed'
         ? 'ok'
         : status.validation.status === 'failed'
           ? 'warn'
           : 'neutral'
-  const keyStateText = keyState === 'ok' ? '✓ 已就绪' : keyState === 'warn' ? '! 需要处理' : keyState === 'optional' ? '可选' : '状态待确认'
+  const keyStateText = status === undefined ? '状态待确认' : !status.configured ? '! 未就绪' : status.validation.status === 'passed' ? '✓ 已就绪' : status.validation.status === 'failed' ? '! 需要处理' : '待验证'
+  const testTone = status?.validation.status === 'passed' ? 'ok' : status?.validation.status === 'failed' || status?.validation.status === 'partial' ? 'warn' : 'muted'
+  const testText = status?.validation.status === 'passed' ? '通过' : status?.validation.status === 'failed' ? '失败' : status?.validation.status === 'partial' ? '部分通过' : '未测试'
   const configure = async () => { if (await model.configureAndTest(draft)) setDraft('') }
   return <>
     <style>{API_KEY_CARD_CSS}</style>
-    <section className="ftshare-settings" aria-label="FTShare 设置" aria-busy={busy}>
+    <section className={`ftshare-settings${highlight && !status?.configured ? ' ftshare-key-highlight' : ''}`} aria-label="FTShare 设置" aria-busy={busy}>
     <header className="ftshare-section-head">
       <h2 className="ftshare-section-title">访问凭据</h2>
       <span className={`ftshare-section-state ftshare-state-${keyState}`}>{keyStateText}</span>
@@ -72,20 +101,34 @@ export function ApiKeyCard({ api, subscribeChanges }: { readonly api: ApiKeyPubl
         <button type="button" onClick={() => void model.testConnection()} disabled={busy || !status}>测试当前连接</button>
         <button type="button" onClick={() => void model.clear()} disabled={disabled || !status?.configured}>清除已保存密钥</button>
         <button type="button" onClick={() => void model.refresh()} disabled={busy} title="重新读取已保存的配置和上次检测结果，不会发起联网检测">重新读取状态</button>
-        <a href={FTSHARE_API_KEY_APPLY_URL} target="_blank" rel="noreferrer">获取 API Key ↗</a>
+        <a className="ftshare-key-pill" href={FTSHARE_API_KEY_APPLY_URL} target="_blank" rel="noreferrer" aria-label="获取 FtShare Key">
+          <span className="ftshare-key-mark" aria-hidden="true">FT</span>
+          <span className="ftshare-key-swap" aria-hidden="true">
+            <span className="ftshare-key-idle">获取 FtShare Key</span>
+            <span className="ftshare-key-hover">有智能的金融数据</span>
+          </span>
+          <svg className="ftshare-key-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" /></svg>
+        </a>
       </div>
       {draft && <small>“测试当前连接”使用已生效的密钥，不测试输入框内尚未保存的内容。</small>}
       {busy && <p role="status">正在处理，请稍候…</p>}
     </div>
-    <details className="ftshare-test-details">
-      <summary>测试结果</summary>
-      <div className="ftshare-card" aria-live="polite"><dl>
+    <button
+      type="button"
+      className={`ftshare-test-toggle ftshare-test-${testTone}`}
+      aria-expanded={testResultsOpen}
+      onClick={toggleTestResults}
+    >
+      <span>测试结果</span>
+      <span className="ftshare-test-state">· {testText}</span>
+      <svg className="ftshare-test-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+    {testResultsOpen && <div className="ftshare-card ftshare-test-panel" aria-live="polite"><dl>
       {save && <div className="ftshare-result"><dt>本次保存</dt><dd>{save.message}</dd></div>}
       <div className="ftshare-result"><dt>远端服务</dt><dd>{status?.validation.remote.message ?? '状态待确认'}</dd></div>
       <div className="ftshare-result"><dt>API Key</dt><dd>{status?.validation.apiKey.message ?? '状态待确认'}</dd></div>
       {status?.validation.testedAt && <div className="ftshare-result"><dt>测试时间</dt><dd>{new Date(status.validation.testedAt).toLocaleString()}</dd></div>}
-    </dl><small>节假日或收盘后的空数据不影响验证。</small></div>
-    </details>
+    </dl><small>节假日或收盘后的空数据不影响验证。</small></div>}
     {message && <p role="status">{message}</p>}{statusError && <p className="ftshare-error" role="alert">{statusError}</p>}
     </section>
   </>
