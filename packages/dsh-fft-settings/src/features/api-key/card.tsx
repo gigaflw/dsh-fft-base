@@ -64,6 +64,11 @@ export function ApiKeyCard({ api, subscribeChanges }: { readonly api: ApiKeyPubl
     window.addEventListener('dsh-fft:runtime-ready', onRuntimeReady)
     return () => window.removeEventListener('dsh-fft:runtime-ready', onRuntimeReady)
   }, [status?.configured])
+  useEffect(() => {
+    let ready = false
+    try { ready = globalThis.sessionStorage?.getItem('dsh-fft:runtime-ready') === '1' } catch { /* storage is optional */ }
+    if (ready && !status?.configured) setHighlight(true)
+  }, [])
   useEffect(() => { if (status?.configured) setHighlight(false) }, [status?.configured])
   const toggleTestResults = () => {
     setTestResultsOpen(previous => {
