@@ -149,7 +149,7 @@ async function probe(target: ProbeTarget, path: string, params: Record<string, s
     if (!Array.isArray(payload.data)) return finish({ result: result('invalid_response', '接口未返回 K 线数组'), reachable: false, serverUnavailable: false, httpStatus })
     // This checks service/authentication success, not market-data availability.
     // Empty holiday or post-close windows are successful responses too.
-    return finish({ result: result('available', target === 'apiKey' ? 'API Key 有效' : target === 'minutes' ? '分钟行情可用' : '远端服务正常'), reachable: true, serverUnavailable: false, httpStatus })
+    return finish({ result: result('available', target === 'apiKey' ? 'API Key 有效' : target === 'minutes' ? '付费接口可用' : '远端服务正常'), reachable: true, serverUnavailable: false, httpStatus })
   } catch {
     if (parent.aborted) return finish({ result: result('not_run', '测试已取消或凭据已变化'), reachable: false, serverUnavailable: false })
     if (timeout.aborted) return finish({ result: result('timeout', '连接超时，请稍后重试'), reachable: false, serverUnavailable: false })
@@ -192,7 +192,7 @@ export async function probeApiKey(key: string | undefined, signal: AbortSignal, 
     else status = 'limited'
   } else if (basic.result.status === 'auth_failed') {
     apiKey = basic.result
-    minutes = result('not_run', 'Key 未通过认证，未验证分钟行情')
+    minutes = result('not_run', 'Key 未通过认证，未验证付费接口')
     status = 'key_invalid'
   } else {
     // 只有明确的「凭据/权限/限流」结论才放进 Key 项；超时、网络和 5xx 无法判断 Key，
@@ -200,7 +200,7 @@ export async function probeApiKey(key: string | undefined, signal: AbortSignal, 
     const judged = basic.result.status === 'permission_denied' || basic.result.status === 'permission_limited'
       || basic.result.status === 'rate_limited' || basic.result.status === 'quota_exceeded'
     apiKey = judged ? basic.result : result('not_run', '基础接口未通过，未验证 Key')
-    minutes = result('not_run', '基础接口未通过，未验证分钟行情')
+    minutes = result('not_run', '基础接口未通过，未验证付费接口')
     status = 'failed'
   }
   // 未通过时补一条稳定的汇总，便于日志导出后一眼看出三档结论（分项 warn 只有细节）。

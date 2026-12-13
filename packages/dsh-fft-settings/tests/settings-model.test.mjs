@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FtshareSettingsModel } from '../lib/features/api-key/model.js'
+import { credentialView, FtshareSettingsModel } from '../lib/features/api-key/model.js'
+
+test('凭据四态区分匿名测试、付费权限和认证失败', () => {
+  const view = (status, configured = true) => credentialView({ configured, validation: { status } })
+  assert.equal(view('partial', false).label, '未配置')
+  assert.equal(view('failed', false).failed, true)
+  for (const status of ['not_tested', 'not_run', 'superseded']) {
+    assert.equal(view(status).label, '已配置，未验证')
+    assert.equal(view(status).tested, false)
+  }
+  for (const status of ['passed', 'limited']) {
+    assert.equal(view(status).label, '已验证')
+    assert.equal(view(status).failed, false)
+  }
+  for (const status of ['failed', 'key_invalid']) {
+    assert.equal(view(status).label, '验证失败')
+    assert.equal(view(status).failed, true)
+    assert.equal(view(status).tested, true)
+  }
+})
 import { untested } from '../lib/contract.js'
 const empty = { configured: false, writable: true, revision: 0, validation: untested() }
 const tick = () => new Promise(r => setImmediate(r))

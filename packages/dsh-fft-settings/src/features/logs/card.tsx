@@ -110,47 +110,53 @@ export function LogsSection({ api }: { readonly api: LogsPublicApi }): ReactNode
 
   return <>
     <style>{LOGS_CARD_CSS}</style>
-    <section className="ftshare-settings" aria-label="FT 运行日志" aria-busy={busy}>
-    <header><div><span className="ftshare-eyebrow">FTSHARE / LOGS</span><h2>运行日志</h2></div></header>
+    <section className="ftshare-settings ftshare-logs" aria-label="FT 运行日志" aria-busy={busy}>
+    <header className="ftshare-section-head"><div><h2 className="ftshare-section-title">运行日志</h2><p className="ftshare-log-intro">查看采集概览，或导出日志供排查。</p></div></header>
     <div className="ftshare-card">
-      <h3>采集状态</h3>
+      <h3>日志概览</h3>
       <dl>
-        <div className="ftshare-result"><dt>日志文件</dt><dd>{stats?.file ?? placeholder}</dd></div>
-        <div className="ftshare-result"><dt>记录 / 时间范围</dt><dd>
+        <div className="ftshare-result"><dt>记录</dt><dd>
           {stats === undefined ? placeholder : `${stats.records} 条`}
           {stats?.firstAt !== undefined && `（${stats.firstAt} ~ ${stats.lastAt}）`}
         </dd></div>
-        <div className="ftshare-result"><dt>文件大小 / 上限</dt><dd>
+        <div className="ftshare-result"><dt>文件大小</dt><dd>
           {stats === undefined ? placeholder : `${displayBytes(stats.fileBytes)} / ${displayBytes(stats.maxBytes)}`}
         </dd></div>
-        <div className="ftshare-result"><dt>丢弃 / 轮转 / 写失败</dt><dd>
-          {stats === undefined ? placeholder : `${stats.dropped} / ${stats.rotations} / ${stats.writeFailures}`}
-        </dd></div>
-        <div className="ftshare-result"><dt>日志级别</dt><dd>{stats?.level ?? placeholder} </dd></div>
-        <div className="ftshare-result"><dt>统计</dt><dd>
-          {stats === undefined
-            ? placeholder
-            : Object.keys(stats.byName).length === 0
-              ? '暂无'
-              : Object.entries(stats.byName).map(([name, count]) => `${name}=${count}`).join('、')}
-        </dd></div>
-        <div className="ftshare-result"><dt>额外来源</dt><dd>
-          {stats === undefined
-            ? placeholder
-            : stats.sources.length === 0
-              ? '暂无'
-              : stats.sources.map(source => `${source.path}（${source.kind}${source.bytes === undefined ? '' : ` ${displayBytes(source.bytes)}`}）`).join('；')}
-        </dd></div>
+        <div className="ftshare-result"><dt>日志级别</dt><dd>{stats?.level ?? placeholder}</dd></div>
       </dl>
+      <details className="ftshare-log-advanced">
+        <summary>高级诊断信息</summary>
+        <dl>
+          <div className="ftshare-result"><dt>日志文件</dt><dd>{stats?.file ?? placeholder}</dd></div>
+          <div className="ftshare-result"><dt>丢弃 / 轮转 / 写失败</dt><dd>
+            {stats === undefined ? placeholder : `${stats.dropped} / ${stats.rotations} / ${stats.writeFailures}`}
+          </dd></div>
+          <div className="ftshare-result"><dt>事件统计</dt><dd>
+            {stats === undefined
+              ? placeholder
+              : Object.keys(stats.byName).length === 0
+                ? '暂无'
+                : Object.entries(stats.byName).map(([name, count]) => `${name}=${count}`).join('、')}
+          </dd></div>
+          <div className="ftshare-result"><dt>额外来源</dt><dd>
+            {stats === undefined
+              ? placeholder
+              : stats.sources.length === 0
+                ? '暂无'
+                : stats.sources.map(source => `${source.path}（${source.kind}${source.bytes === undefined ? '' : ` ${displayBytes(source.bytes)}`}）`).join('；')}
+          </dd></div>
+        </dl>
+      </details>
       <div className="ftshare-actions">
-        <button className="primary" type="button" onClick={() => void doExport()} disabled={busy}>导出日志</button>
+        <div className="ftshare-log-export-action">
+          <button className="primary" type="button" onClick={() => void doExport()} disabled={busy}>导出运行日志</button>
+          <small>文本文件，便于查看。</small>
+        </div>
         {/* 同源 GET，浏览器自带凭据：直接指向路由，不需要 fetch/Blob。 */}
-        <a className="ftshare-download" href={LOGS_ARCHIVE_ROUTE} download="">导出诊断包</a>
-        <button type="button" onClick={() => void refresh()} disabled={busy}>刷新</button>
-        <label htmlFor="ftshare-log-lines">预览行数</label>
-        <select id="ftshare-log-lines" value={lines} onChange={e => setLines(Number(e.target.value))} disabled={busy}>
-          {PREVIEW_CHOICES.map(choice => <option key={choice} value={choice}>{choice}</option>)}
-        </select>
+        <div className="ftshare-log-export-action">
+          <a className="ftshare-download" href={LOGS_ARCHIVE_ROUTE} download="">导出诊断包</a>
+          <small>含日志、来源原文和清单，分享前请检查。</small>
+        </div>
       </div>
       {busy && <p role="status">正在处理，请稍候…</p>}
       {message && <p role="status">{message}</p>}
@@ -158,10 +164,17 @@ export function LogsSection({ api }: { readonly api: LogsPublicApi }): ReactNode
     </div>
     <div className="ftshare-card">
       <h3>最近日志{preview?.truncated === true ? '（已截断）' : ''}</h3>
+      <div className="ftshare-actions">
+        <button type="button" onClick={() => void refresh()} disabled={busy}>刷新</button>
+        <label htmlFor="ftshare-log-lines">预览行数</label>
+        <select id="ftshare-log-lines" value={lines} onChange={e => setLines(Number(e.target.value))} disabled={busy}>
+          {PREVIEW_CHOICES.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+        </select>
+      </div>
       {preview === undefined
         ? <p>{error === '' ? '正在读取…' : '日志预览读取失败，见上方提示。'}</p>
         : preview.lines.length === 0
-          ? <p>无</p>
+          ? <p>暂无日志</p>
           : <pre className="ftshare-log-preview">{preview.lines.join('\n')}</pre>}
     </div>
     </section>

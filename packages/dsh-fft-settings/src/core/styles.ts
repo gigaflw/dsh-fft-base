@@ -32,12 +32,14 @@ export const SETTINGS_CSS = `
 .ftshare-settings { --ftshare-text:var(--dsw-alias-label-primary,#f4f4f5); --ftshare-muted:var(--dsw-alias-label-secondary,#aeb2bd); --ftshare-panel:var(--dsw-alias-settings-card-fill,#292a30); --ftshare-border:var(--dsw-alias-settings-card-stroke,#44464f); --ftshare-control:var(--dsw-alias-border-l4,#696c77); --ftshare-input:var(--dsw-alias-bg-layer-1,#1d1e23); --ftshare-link:var(--dsw-alias-link,#d8c4fc); --ftshare-error:var(--dsw-alias-state-error-primary,#ffb5ad); --ftshare-accent:var(--ft-accent,#f0c433); --ftshare-accent-ink:var(--ft-accent-ink,#171717); --ftshare-accent-on-surface:color-mix(in srgb,var(--ftshare-accent) 50%,var(--dsw-alias-label-primary,#f4f4f5)); }
 .ftshare-settings { color:var(--ftshare-text); max-width:760px; font-size:14px; line-height:1.6; }
 .ftshare-settings * { box-sizing:border-box; }
-.ftshare-settings h2 { font-size:26px; margin:4px 0 8px; }
+.ftshare-settings .ftshare-section-head { display:flex; align-items:center; gap:10px; margin:0 0 14px; }
+.ftshare-settings .ftshare-section-title { font-size:18px; line-height:1.3; margin:0; }
+.ftshare-settings summary { cursor:pointer; min-height:28px; line-height:28px; color:var(--ftshare-muted); font-size:13px; }
 .ftshare-settings h3 { font-size:15px; margin:0 0 12px; }
 .ftshare-settings p { margin:8px 0; color:var(--ftshare-muted); }
 .ftshare-settings header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-bottom:20px; }
 .ftshare-settings small { display:block; color:var(--ftshare-muted); font-size:12px; margin:5px 0 12px; }
-.ftshare-settings :is(button,input,a):focus-visible { outline:2px solid var(--ftshare-accent-on-surface); outline-offset:3px; }
+.ftshare-settings :is(button,input,a,summary,select):focus-visible { outline:2px solid var(--ftshare-accent-on-surface); outline-offset:3px; }
 .ftshare-settings a { color:var(--ftshare-link); }
 @media(max-width:540px) { .ftshare-settings header { flex-direction:column; gap:10px; } }
 `

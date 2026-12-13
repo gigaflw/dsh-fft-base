@@ -7,18 +7,11 @@
  * styles another card's markup.
  */
 export const API_KEY_CARD_CSS = `
-.ftshare-settings .ftshare-section-head { display:flex; align-items:center; gap:10px; margin:0 0 14px; }
-.ftshare-settings .ftshare-section-title { font-size:18px; line-height:1.3; margin:0; }
 .ftshare-settings .ftshare-section-state { margin-left:auto; font-size:12px; color:var(--ftshare-muted); }
 .ftshare-settings .ftshare-state-ok { color:var(--dsw-alias-state-success-primary); }
 .ftshare-settings .ftshare-state-warn { color:var(--dsw-alias-state-warn-primary); }
 .ftshare-settings .ftshare-state-optional,.ftshare-settings .ftshare-state-neutral,.ftshare-settings .ftshare-state-unknown { color:var(--ftshare-muted); }
-.ftshare-settings .ftshare-test-details { margin-top:14px; border-top:1px dashed var(--ftshare-border); padding-top:10px; }
-.ftshare-settings .ftshare-test-details > summary { cursor:pointer; list-style:none; color:var(--ftshare-muted); font-size:11.5px; user-select:none; }
-.ftshare-settings .ftshare-test-details > summary::-webkit-details-marker { display:none; }
-.ftshare-settings .ftshare-test-details > summary::before { content:'›'; display:inline-block; margin-right:5px; transition:transform .15s ease; }
-.ftshare-settings .ftshare-test-details[open] > summary::before { transform:rotate(90deg); }
-.ftshare-settings .ftshare-test-details .ftshare-card { margin-top:9px; }
+.ftshare-settings button.ftshare-danger { color:var(--ftshare-error); }
 .ftshare-settings .ftshare-card { padding:22px; background:var(--ftshare-panel); border:0.5px solid var(--ftshare-border); border-radius:var(--dsw-radius-xl); margin-top:16px; }
 .ftshare-settings label { display:block; font-weight:500; }
 .ftshare-settings input { width:100%; height:32px; border:0.5px solid var(--ftshare-control); border-radius:var(--dsw-radius-md); padding:0 12px; background:var(--ftshare-input); color:inherit; font:inherit; }
@@ -46,7 +39,7 @@ export const API_KEY_CARD_CSS = `
 .ftshare-settings .ftshare-key-pill:hover .ftshare-key-hover,.ftshare-settings .ftshare-key-pill:focus-visible .ftshare-key-hover { transform:translateY(0); }
 .ftshare-settings .ftshare-key-arrow { position:relative; z-index:1; width:10px; height:10px; flex:0 0 auto; transition:transform .24s ease; }
 .ftshare-settings .ftshare-key-pill:hover .ftshare-key-arrow,.ftshare-settings .ftshare-key-pill:focus-visible .ftshare-key-arrow { transform:translate(1px,-1px); }
-.ftshare-settings .ftshare-test-toggle { display:flex; align-items:center; gap:7px; width:100%; min-height:34px; margin-top:14px; padding:0 12px; border:0.5px solid var(--ftshare-border); border-radius:var(--dsw-radius-md); background:var(--ftshare-panel); color:var(--ftshare-muted); font-size:11.5px; text-align:left; }
+.ftshare-settings .ftshare-test-toggle { display:flex; align-items:center; gap:7px; width:100%; min-height:34px; margin-top:14px; padding:0 12px; border:0.5px solid var(--ftshare-border); border-radius:var(--dsw-radius-md); background:var(--ftshare-panel); color:var(--ftshare-muted); font-size:13px; text-align:left; }
 .ftshare-settings .ftshare-test-toggle:hover { border-color:var(--ftshare-control); }
 .ftshare-settings .ftshare-test-toggle .ftshare-test-state { font-weight:500; }
 .ftshare-settings .ftshare-test-toggle.ftshare-test-ok .ftshare-test-state { color:var(--dsw-alias-state-success-primary); }

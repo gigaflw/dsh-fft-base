@@ -19,8 +19,8 @@ export class FtshareSettingsModel {
     try {
       const status = await this.api.describe()
       if (!status || typeof status.configured !== 'boolean') throw new Error('missing_status')
-      if (request === this.request) this.update({ status, statusError: undefined })
-    } catch { if (request === this.request) this.update({ status: undefined, statusError: '无法读取设置状态，请刷新重试' }) }
+      if (request === this.request) this.update({ status, statusError: undefined, ...(!this.state.busy ? { message: '', save: undefined } : {}) })
+    } catch { if (request === this.request) this.update({ status: undefined, statusError: '无法读取设置状态，请刷新重试', message: '', save: undefined }) }
   }
   async configureAndTest(input: string): Promise<boolean> {
     if (this.state.busy || !this.state.status?.writable) return false
@@ -53,7 +53,7 @@ export class FtshareSettingsModel {
     this.update({ busy: true, save: undefined, message: '' })
     try {
       await this.api.clear()
-      if (lifetime === this.lifetime) this.update({ message: '已清除 DSH 保存的密钥；若有 .env 配置，下方显示其有效状态' })
+      if (lifetime === this.lifetime) this.update({ message: '已清除 DSH 保存的密钥；若有 .env 配置，请查看当前生效密钥' })
     } catch { if (lifetime === this.lifetime) this.update({ message: '清除失败，请刷新状态后重试' }) }
     if (lifetime === this.lifetime) { await this.refresh(); this.update({ busy: false }) }
   }
@@ -61,7 +61,7 @@ export class FtshareSettingsModel {
 function validationMessage(status: string): string {
   return ({
     passed: '远端服务正常，API Key 验证通过',
-    limited: 'API Key 有效；分钟行情需付费档',
+    limited: 'API Key 有效；付费接口受限或暂不可用',
     key_invalid: 'API Key 未通过认证，请检查或重新获取',
     partial: '远端服务正常，请查看分项结果',
     failed: '测试未通过，请查看分项结果',
@@ -69,4 +69,15 @@ function validationMessage(status: string): string {
     superseded: '凭据已变化，请重新测试',
     not_tested: '尚未测试',
   } as Record<string, string>)[status] ?? '请查看分项结果'
+}
+
+/** Key validity is independent of paid access and anonymous connectivity. */
+export function credentialView(status?: ApiKeyStatus) {
+  const result = status?.validation.status
+  const valid = result === 'passed' || result === 'limited'
+  const failed = result === 'failed' || result === 'key_invalid'
+  const tested = valid || failed || result === 'partial'
+  const label = !status ? '读取中…' : !status.configured ? '未配置' : valid ? '已验证' : failed ? '验证失败' : '已配置，未验证'
+  const tone = !status?.configured ? 'neutral' : valid ? 'ok' : failed ? 'warn' : 'neutral'
+  return { label, tone, tested, failed }
 }
