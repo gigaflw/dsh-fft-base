@@ -26,14 +26,6 @@ export const FTSHARE_GATEWAY_UTM = {
   utm_medium: 'AI',
   utm_campaign: 'dsh',
 } as const
-/**
- * 设备级「已看过免费 Key 提示」标记的 localStorage 键。
- *
- * 带版本号：改一次文案就把版本加一，让所有用户重新看一次，不需要让用户清缓存。
- * 设备级语义（重启、升级都保留，跨 workspace／窗口共享）由桌面版主窗口的
- * `dsh-app://app/` origin 私有存储提供，不写宿主的配置文件。
- */
-export const FREE_KEY_NOTICE_STORAGE_KEY = 'dsh-fft.free-key-notice.v1' as const
 export const FTSHARE_CREDENTIAL_EVENTS = ['credentials/reference-updated'] as const
 export const API_KEY_METHODS = ['describe', 'set', 'clear', 'configureAndTest', 'testConnection', 'getValidationStatus'] as const
 export type ApiKeyMethod = typeof API_KEY_METHODS[number]

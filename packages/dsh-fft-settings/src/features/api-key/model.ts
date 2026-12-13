@@ -78,6 +78,7 @@ export function credentialView(status?: ApiKeyStatus) {
   const failed = result === 'failed' || result === 'key_invalid'
   const tested = valid || failed || result === 'partial'
   const label = !status ? '读取中…' : !status.configured ? '未配置' : valid ? '已验证' : failed ? '验证失败' : '已配置，未验证'
-  const tone = !status?.configured ? 'neutral' : valid ? 'ok' : failed ? 'warn' : 'neutral'
+  // Unconfigured is a todo, not a neutral fact: the card is asking for an action.
+  const tone = !status ? 'neutral' : !status.configured ? 'warn' : valid ? 'ok' : failed ? 'warn' : 'neutral'
   return { label, tone, tested, failed }
 }

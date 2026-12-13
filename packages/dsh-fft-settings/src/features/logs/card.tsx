@@ -111,7 +111,7 @@ export function LogsSection({ api }: { readonly api: LogsPublicApi }): ReactNode
   return <>
     <style>{LOGS_CARD_CSS}</style>
     <section className="ftshare-settings ftshare-logs" aria-label="FT 运行日志" aria-busy={busy}>
-    <header className="ftshare-section-head"><div><h2 className="ftshare-section-title">运行日志</h2><p className="ftshare-log-intro">查看采集概览，或导出日志供排查。</p></div></header>
+    <header className="ftshare-section-head"><h2 className="ftshare-section-title">运行日志</h2></header>
     <div className="ftshare-card">
       <h3>日志概览</h3>
       <dl>
@@ -148,15 +148,9 @@ export function LogsSection({ api }: { readonly api: LogsPublicApi }): ReactNode
         </dl>
       </details>
       <div className="ftshare-actions">
-        <div className="ftshare-log-export-action">
-          <button className="primary" type="button" onClick={() => void doExport()} disabled={busy}>导出运行日志</button>
-          <small>文本文件，便于查看。</small>
-        </div>
+        <button className="primary" type="button" onClick={() => void doExport()} disabled={busy}>导出运行日志</button>
         {/* 同源 GET，浏览器自带凭据：直接指向路由，不需要 fetch/Blob。 */}
-        <div className="ftshare-log-export-action">
-          <a className="ftshare-download" href={LOGS_ARCHIVE_ROUTE} download="">导出诊断包</a>
-          <small>含日志、来源原文和清单，分享前请检查。</small>
-        </div>
+        <a className="ftshare-download" href={LOGS_ARCHIVE_ROUTE} download="">导出诊断包</a>
       </div>
       {busy && <p role="status">正在处理，请稍候…</p>}
       {message && <p role="status">{message}</p>}

@@ -5,6 +5,9 @@ import { credentialView, FtshareSettingsModel } from '../lib/features/api-key/mo
 test('凭据四态区分匿名测试、付费权限和认证失败', () => {
   const view = (status, configured = true) => credentialView({ configured, validation: { status } })
   assert.equal(view('partial', false).label, '未配置')
+  // A key nobody configured is a todo: the card asks for it instead of staying neutral.
+  assert.equal(view('partial', false).tone, 'warn')
+  assert.equal(credentialView(undefined).tone, 'neutral')
   assert.equal(view('failed', false).failed, true)
   for (const status of ['not_tested', 'not_run', 'superseded']) {
     assert.equal(view(status).label, '已配置，未验证')
