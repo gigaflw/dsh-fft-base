@@ -7,6 +7,26 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.7] - 2026-12-14
+
+FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端点都改指 `ftai.chat/ftshare-gateway`，旧域 `market.ft.tech/gateway` 不再被请求。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-ftshare` 0.4.9
+- `@dsh-ft/dsh-fft-settings` 0.8.1
+
+### Added
+
+- 发布门禁：两包的源码与构建产物不再引用旧网关，`catalog.meta.json` 的端点必须与常量一致。
+- 发版自检 `scripts/check-gateway.mjs`：核对 `/mcp`、`/api/v1`、`/api/v2`、`/doc` 四条对外面可达。
+
+### Changed
+
+- 设置页 Key 探测改打 `https://ftai.chat/ftshare-gateway/api/v1|v2/...`。
+- FTShare 底座的 MCP 端点改为 `https://ftai.chat/ftshare-gateway/mcp`。
+- 网关归因参数只在「主机是 `ftai.chat` 且路径在 `/ftshare-gateway` 下」时添加，站内链接不再被加 UTM。
+
 ## [1.5.6] - 2026-12-13
 
 凭据与运行日志设置页重做：凭据状态按 Key 有效性与付费权限分开显示，操作入口重新分层，测试结果默认收起、失败时自动展开；运行环境就绪后，未配置的凭据会高亮提醒。
