@@ -1,7 +1,11 @@
 import { FTSHARE_GATEWAY_UTM, type ProbeResult, type ValidationResult, type ValidationStatus } from './contract.js'
 import type { FeatureLogger } from './logging.js'
 
-const ORIGIN = 'https://market.ft.tech/gateway/'
+/**
+ * 探测基址：FTShare 网关现用域名（旧域已随 L11 下线）。
+ * 以 `/` 结尾，下面按相对路径拼 `api/v1/...` 与 `api/v2/...`。
+ */
+const ORIGIN = 'https://ftai.chat/ftshare-gateway/'
 const MAX_RESPONSE_BYTES = 128 * 1024
 const DAY = 86_400_000
 export const PROBE_TIMEOUT_MS = 8_000

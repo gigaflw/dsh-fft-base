@@ -6,7 +6,8 @@
  * 1. 默认端点补齐三件套，且与落地页同口径；
  * 2. 幂等——重复调用不会出现同名参数两份；
  * 3. 用户自己带的归因参数不覆盖（可能属于别的渠道）；
- * 4. 自定义端点（企业代理/自建网关）一个参数都不加。
+ * 4. 自定义端点（企业代理/自建网关）一个参数都不加；
+ * 5. 只看「主机 + 路径」：`ftai.chat` 上的站内链接（落地页、文档）不加网关归因。
  */
 import assert from 'node:assert/strict'
 
@@ -24,8 +25,8 @@ const utmOf = url => ({
 // 1. 默认端点：协议、主机、路径都不变，只多三件套。
 {
   const url = gatewayRequestUrl(FTSHARE_GATEWAY_ENDPOINT)
-  assert.equal(url.origin, 'https://market.ft.tech')
-  assert.equal(url.pathname, '/gateway/mcp')
+  assert.equal(url.origin, 'https://ftai.chat')
+  assert.equal(url.pathname, '/ftshare-gateway/mcp')
   assert.deepEqual(utmOf(url), { ...FTSHARE_GATEWAY_UTM })
   assert.equal(url.searchParams.get('utm_campaign_id'), 'dsh-channel')
 }
@@ -50,7 +51,7 @@ const utmOf = url => ({
 
 // 4. 用户自己带的归因参数不覆盖（幂等位已占，值保持用户给的）。
 {
-  const url = gatewayRequestUrl('https://market.ft.tech/gateway/mcp?utm_campaign=other')
+  const url = gatewayRequestUrl('https://ftai.chat/ftshare-gateway/mcp?utm_campaign=other')
   assert.equal(url.searchParams.get('utm_campaign'), 'other')
   assert.equal(url.searchParams.get('utm_source'), 'dsh-fft')
   assert.equal(url.searchParams.get('utm_medium'), 'AI')
@@ -64,10 +65,27 @@ const utmOf = url => ({
   assert.equal(url.searchParams.has('utm_source'), false)
 }
 
-// 6. 只看主机名，不匹配形似域名（避免把别人的网关当成自家网关）。
+// 6. 主机名必须完全一致，不匹配形似域名（避免把别人的网关当成自家网关）。
 {
-  const near = gatewayRequestUrl('https://market.ft.tech.example.com/gateway/mcp')
+  const near = gatewayRequestUrl('https://ftai.chat.example.com/ftshare-gateway/mcp')
   assert.equal(near.searchParams.has('utm_source'), false)
+}
+
+// 7. 主机对了但路径不在网关下：落地页、账号站、其他站内链接都不加归因。
+{
+  for (const endpoint of [
+    'https://ftai.chat/?tab=ft-share',
+    'https://ftai.chat/doc/p/owq0364i',
+    'https://ftai.chat/ftshare-gateway-other/mcp',
+  ]) {
+    assert.equal(gatewayRequestUrl(endpoint).searchParams.has('utm_source'), false, `${endpoint} 不该带网关归因`)
+  }
+}
+
+// 8. 路径只看前缀边界：网关根与网关下的其他路径都算自有网关。
+{
+  assert.equal(gatewayRequestUrl('https://ftai.chat/ftshare-gateway').searchParams.get('utm_source'), 'dsh-fft')
+  assert.equal(gatewayRequestUrl('https://ftai.chat/ftshare-gateway/dsh/mcp').searchParams.get('utm_source'), 'dsh-fft')
 }
 
 console.log('gateway utm: ok')

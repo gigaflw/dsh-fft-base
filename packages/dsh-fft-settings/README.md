@@ -75,8 +75,8 @@ const result = await apiKey.configureAndTest(userInput)
 | 结果字段 | 检测目的 | 固定请求 | 何时执行 |
 | --- | --- | --- | --- |
 | `validation.remote` | 网关是否在应答 | 与 `apiKey` 同一次日 K 请求 | 总是（未配置 Key 时发匿名请求） |
-| `validation.apiKey` | 当前 Key 是否被接受 | `GET https://market.ft.tech/gateway/api/v1/market/data/stock-candlesticks` | 总是 |
-| `validation.minutes` | 分钟行情这个付费能力是否开通 | `GET https://market.ft.tech/gateway/api/v2/market/data/stock_minutes` | 仅当 Key 被接受 |
+| `validation.apiKey` | 当前 Key 是否被接受 | `GET https://ftai.chat/ftshare-gateway/api/v1/market/data/stock-candlesticks` | 总是 |
+| `validation.minutes` | 分钟行情这个付费能力是否开通 | `GET https://ftai.chat/ftshare-gateway/api/v2/market/data/stock_minutes` | 仅当 Key 被接受 |
 
 先带 Key 打日 K：401 直接判 Key 无效，不再请求分钟接口（一轮 1 次）；200 才继续验分钟行情（一轮 2 次）。远端与 Key 合并到同一次请求，是因为 401 已经同时回答了两件事：网关在应答、Key 不对。分开请求会让“Key 填错”看起来像“服务挂了”，也会把匿名额度（500 次／24 小时，按出口 IP 计）和服务可用性混在一起。未配置 Key 时仍发匿名请求，此时 401／403 只记 `upstream_error`，不指控 Key。
 

@@ -26,8 +26,8 @@ test('documented GET contracts, small limits, key on both probes, redirects disa
   const report = await probeApiKey('test-secret', new AbortController().signal, async (url, init) => { calls.push({ url, init }); return response() }, 1789516800000)
   assert.equal(report.status, 'passed')
   assert.equal(calls.length, 2)
-  assert.equal(calls[0].url.pathname, '/gateway/' + PROBE_CONTRACTS.daily)
-  assert.equal(calls[1].url.pathname, '/gateway/' + PROBE_CONTRACTS.historicalMinute)
+  assert.equal(calls[0].url.pathname, '/ftshare-gateway/' + PROBE_CONTRACTS.daily)
+  assert.equal(calls[1].url.pathname, '/ftshare-gateway/' + PROBE_CONTRACTS.historicalMinute)
   assert.equal(calls[1].url.searchParams.get('symbol'), '600519.SH')
   assert.equal(calls[1].url.searchParams.get('limit'), '1')
   assert.equal(calls[1].url.searchParams.get('adjust_kind'), 'none')
@@ -35,7 +35,7 @@ test('documented GET contracts, small limits, key on both probes, redirects disa
   assert.equal(calls[0].init.headers.FTSHARE_API_KEY, 'test-secret')
   assert.equal(calls[1].init.headers.FTSHARE_API_KEY, 'test-secret')
   for (const { url, init } of calls) {
-    assert.equal(url.origin, 'https://market.ft.tech')
+    assert.equal(url.origin, 'https://ftai.chat')
     assert.ok(!url.toString().includes('test-secret'))
     assert.equal(init.redirect, 'error')
   }

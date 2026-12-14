@@ -3,7 +3,7 @@
 FTShare 数据底座：bundle 内所有 FTShare 取数都经过它。
 
 - **一处凭据**：只走 `ctx.ftshareSettings.apiKey.resolve()`，本包不读任何凭据文件。
-- **一处出站**：唯一的 StreamableHTTP MCP 会话，打到 `market.ft.tech/gateway/mcp`。
+- **一处出站**：唯一的 StreamableHTTP MCP 会话，打到 `ftai.chat/ftshare-gateway/mcp`。
 - **一处结局语义**：`available / empty / denied / failed` 四态 + `notice`；只有 `empty`
   才允许下游说「没有数据」，且 `empty` 必须有正向证据（已知容器存在且为空数组）。
 - **失败只说上游原话**：401/403 → `denied`，其余 → `failed`；`notice` 带上游码、HTTP 状态、

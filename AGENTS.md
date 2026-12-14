@@ -23,6 +23,7 @@ packages/dsh-fft-settings/   设置底座（含 client 半，tsdown 打 CJS）
 packages/dsh-fft-ftshare/    数据底座（含 catalog 生成脚本）
 packages/dsh-fft-plot/       数据出图（纯 JS 无构建；Python 脚本只用标准库）
 scripts/publish-if-new.mjs   发版脚本：按依赖序发布版本号未变的包
+scripts/check-gateway.mjs    网关四条对外面的连通性自检（联网，发版前人工跑）
 .github/workflows/publish.yml   tag v* 触发，OIDC 发布到 npm
 ```
 
@@ -31,7 +32,7 @@ scripts/publish-if-new.mjs   发版脚本：按依赖序发布版本号未变的
 - 版本号在**各包自己的** `package.json` 里独立递增；仓库根的 tag 是整仓发版号（`vX.Y.Z`），
   不是任何 npm 包的版本。
 - `CHANGELOG.md` 每段写清本仓 tag 与三个包各自的版本，CI 只发布版本号没在 registry 上出现过的包。
-- 发版：改版本 + CHANGELOG → `pnpm build && pnpm test` → 提交 `release: vX.Y.Z` → 打 tag → 推 tag。
+- 发版：改版本 + CHANGELOG → `pnpm build && pnpm test` → `node scripts/check-gateway.mjs`（网关 `/mcp`、`/api/v1`、`/api/v2`、`/doc` 四条对外面连通）→ 提交 `release: vX.Y.Z` → 打 tag → 推 tag。
 - 认证走 **npm OIDC trusted publishing**（GitHub Actions `id-token: write`），不需要任何 npm token。
 - **`NPM_CONFIG_PROVENANCE` 必须开启**：本仓是公开仓库，npm 可为构建产物出具 provenance；关掉它 CI 仍能发布但产物没有来源证明。
 - 不要建 GitHub Release：本仓只做 npm 发布。

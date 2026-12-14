@@ -1,7 +1,7 @@
 {
   "count": 281,
   "generatedAt": "2026-12-07T11:07:21.569Z",
-  "endpoint": "https://market.ft.tech/gateway/mcp",
+  "endpoint": "https://ftai.chat/ftshare-gateway/mcp",
   "catalogBytes": 435177,
   "indexBytes": 26193
 }

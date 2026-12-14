@@ -24,8 +24,8 @@ import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { FtshareToolInfo } from './contract.js'
 import { asText, isRecord } from './errors.js'
 
-/** 默认网关地址：FTShare 的 MCP StreamableHTTP 入口。 */
-export const FTSHARE_GATEWAY_ENDPOINT = 'https://market.ft.tech/gateway/mcp'
+/** 默认网关地址：FTShare 的 MCP StreamableHTTP 入口（新域名；旧域网关已下线）。 */
+export const FTSHARE_GATEWAY_ENDPOINT = 'https://ftai.chat/ftshare-gateway/mcp'
 
 /**
  * 网关请求上的渠道归因参数：与插件落地页的三件套同口径（来源 dsh-fft、媒介 AI、计划 dsh）。
@@ -40,20 +40,28 @@ export const FTSHARE_GATEWAY_UTM = {
   utm_campaign: 'dsh',
 } as const
 
-/** 只给自有网关加归因；自定义端点（企业代理、自建网关）保持原样。 */
-const FTSHARE_GATEWAY_HOSTNAME = 'market.ft.tech'
+/**
+ * 只给自有网关加归因：主机是 `ftai.chat`，且路径落在 `/ftshare-gateway` 下。
+ *
+ * 只看主机名不够了：`ftai.chat` 同时是落地页与账号站，给站内其他链接塞 utm
+ * 会污染它们的归因；自定义端点（企业代理、自建网关）同样保持原样。
+ */
+const FTSHARE_GATEWAY_HOSTNAME = 'ftai.chat'
+const FTSHARE_GATEWAY_PATH_PREFIX = '/ftshare-gateway'
 
 /**
  * 把网关地址解析成真正发给上游的 URL。
  *
- * 自有网关补 utm 三件套；用户自己已经带了同名参数时不覆盖（幂等）。自定义 host
+ * 自有网关补 utm 三件套；用户自己已经带了同名参数时不覆盖（幂等）。非自有网关
  * 一律原样返回——给别人的网关塞参数只可能改变对方路由或缓存键。
  * @param endpoint - 配置或默认的网关地址。
  * @returns 实际请求用的 URL。
  */
 export function gatewayRequestUrl(endpoint: string): URL {
   const url = new URL(endpoint)
-  if (url.hostname !== FTSHARE_GATEWAY_HOSTNAME) return url
+  const onGateway = url.hostname === FTSHARE_GATEWAY_HOSTNAME
+    && (url.pathname === FTSHARE_GATEWAY_PATH_PREFIX || url.pathname.startsWith(`${FTSHARE_GATEWAY_PATH_PREFIX}/`))
+  if (!onGateway) return url
   for (const [name, value] of Object.entries(FTSHARE_GATEWAY_UTM)) {
     if (!url.searchParams.has(name)) url.searchParams.set(name, value)
   }
