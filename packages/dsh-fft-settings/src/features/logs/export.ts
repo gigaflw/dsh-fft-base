@@ -18,6 +18,7 @@ import {
 } from './contract.js'
 import { byteLength, formatDownloadFileName, formatLogTimestamp } from './format.js'
 import { resolveSourcePath } from './home.js'
+import type { KlineDiagnostics, KlineManifest } from './kline.js'
 
 const TIMESTAMP_PREFIX = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2})\s/
 
@@ -29,6 +30,8 @@ export interface ExportOptions extends LoadExportOptions {
   readonly pluginVersion: string
   readonly now?: () => number
   readonly environment?: string
+  /** K 线运行环境的当前快照；随每次导出重新采集。 */
+  readonly kline?: KlineDiagnostics | (() => KlineDiagnostics | Promise<KlineDiagnostics>)
 }
 
 export interface ExportResult {
@@ -45,6 +48,8 @@ export interface LoadExportOptions {
   readonly filePath: string
   /** 配置里的额外来源（原样，可能带 `~`）。 */
   readonly sources: readonly string[]
+  /** 对每段正文统一脱敏（含来源文件）；省略时保留原文。 */
+  readonly redact?: (text: string) => string | Promise<string>
 }
 
 /** 一次封装后的来源内容；`content` 已按上限截断。 */
@@ -67,6 +72,7 @@ export interface RenderExportOptions {
   readonly homeDisplay: string
   readonly pluginVersion: string
   readonly environment?: string
+  readonly kline?: KlineManifest
 }
 
 /** 尾读一个文件，最多 `maxBytes` 字节；超出时丢掉首个不完整行。 */
@@ -152,7 +158,7 @@ export async function describeSources(sources: readonly string[]): Promise<LogsS
 /** 导出物 header 与 manifest 共用的四条覆盖盲区（规格 §5）。 */
 export const LOG_BLIND_SPOTS = [
   '采集器挂载前的极短窗口（毫秒级，只有模块加载期日志）：只回填了 cordis 缓冲里残留的 error/info，warn/debug 不可恢复。',
-  '没有桌面壳 log bridge 的环境（纯 dsh web）：MCP/Python 子进程的 stderr 只在启动它的终端里，不含在导出物中。',
+  'K 线 MCP/Python 的 stderr 与运行环境快照已由 K 线日志来源纳入；其他插件的子进程 stderr 仍不在导出物中。',
   '渲染进程（浏览器）日志：DSH 未提供回传通道，不含。',
   '不走 logger 的失败：直接 console.*、只通过事件或只体现在返回值的失败，logger 通道看不到。',
 ]
@@ -186,7 +192,8 @@ export async function loadLogExport(options: LoadExportOptions): Promise<LoadedE
       loaded.push({ summary: { label, path, lines: 0, bytes: 0, truncated: false, missing: true }, content: '' })
       return
     }
-    const { text, truncated: cut } = tail
+    const { text: raw, truncated: cut } = tail
+    const text = options.redact === undefined ? raw : await options.redact(raw)
     const size = byteLength(text)
     const { lines, firstAt, lastAt } = summarizeContent(text)
     if (cut) truncated = true
@@ -228,6 +235,9 @@ export function renderLogExport(options: RenderExportOptions): { text: string; b
     `# 生成时间：${formatLogTimestamp(options.generatedAt)}`,
     `# 插件版本：@dsh-ft/dsh-fft-settings ${options.pluginVersion}`,
     `# 运行时：${options.environment ?? process.version}`,
+    ...(options.kline === undefined ? [] : [
+      `# K 线：版本=${options.kline.version ?? 'unknown'} 状态=${options.kline.state} Python=${options.kline.python?.version ?? 'unknown'}`,
+    ]),
     `# 日志目录：${options.homeDisplay}/logs/ft`,
     `# 导出上限：单来源 ${LOGS_SOURCE_MAX_BYTES / 1024 / 1024} MiB、合计 ${LOGS_EXPORT_MAX_BYTES / 1024 / 1024} MiB、目录最多 ${LOGS_MAX_SOURCE_FILES} 个 *${LOGS_FILE_SUFFIX}`,
     `# truncated=${options.truncated}`,
@@ -255,7 +265,9 @@ export function renderLogExport(options: RenderExportOptions): { text: string; b
 /** 单文件导出：加载 + 渲染，附文件名与各来源统计。 */
 export async function buildLogExport(options: ExportOptions): Promise<ExportResult> {
   const generatedAt = (options.now ?? Date.now)()
-  const { loaded, truncated } = await loadLogExport(options)
+  const kline = typeof options.kline === 'function' ? await options.kline() : options.kline
+  const sources = kline === undefined ? options.sources : [...options.sources, ...kline.files]
+  const { loaded, truncated } = await loadLogExport({ ...options, sources })
   const { text, bytes } = renderLogExport({
     loaded,
     truncated,
@@ -263,6 +275,7 @@ export async function buildLogExport(options: ExportOptions): Promise<ExportResu
     homeDisplay: options.homeDisplay,
     pluginVersion: options.pluginVersion,
     environment: options.environment,
+    ...(kline === undefined ? {} : { kline: kline.manifest }),
   })
   return {
     text,

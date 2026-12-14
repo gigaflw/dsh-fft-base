@@ -23,7 +23,8 @@ import {
 } from './contract.js'
 import type { LogsConfig } from './config.js'
 import { buildLogExport, describeSources, readTailLines } from './export.js'
-import { formatLogTimestamp } from './format.js'
+import { collectKlineDiagnostics } from './kline.js'
+import { formatLogTimestamp, redactSecrets } from './format.js'
 import { displayDshHome, logsDirectory, resolveDshHome } from './home.js'
 import { createLogsRpcMethods } from './rpc.js'
 
@@ -59,18 +60,29 @@ export function createLogsModule(config: LogsConfig): SettingsModule<'logs', Log
     create(ctx) {
       const home = resolveDshHome()
       const directory = logsDirectory(home)
+      // 当前 FTShare Key 的精确值替换：取不到就退化为纯模式脱敏。
+      const secrets = async (): Promise<readonly string[]> => {
+        const ref = credentialRef(FTSHARE_API_KEY_REF)
+        const resolved = await ctx.credentials.resolve(ref)
+        return resolved?.value === undefined ? [] : [resolved.value]
+      }
       const collector = new FtLogCollector({
         directory,
         level: config.level,
         maxBytes: config.maxBytes,
         keep: config.keep,
-        // 当前 FTShare Key 的精确值替换：取不到就退化为纯模式脱敏。
-        secrets: async () => {
-          const ref = credentialRef(FTSHARE_API_KEY_REF)
-          const resolved = await ctx.credentials.resolve(ref)
-          return resolved?.value === undefined ? [] : [resolved.value]
-        },
+        secrets,
       })
+      const kline = () => collectKlineDiagnostics({
+        ctx: {
+          ...(typeof (ctx as unknown as { baseUrl?: unknown }).baseUrl === 'string' ? { baseUrl: (ctx as unknown as { baseUrl: string }).baseUrl } : {}),
+          get: name => ctx.get(name),
+        },
+        env: process.env,
+      })
+      const redact = async (text: string): Promise<string> => {
+        try { return redactSecrets(text, await secrets()) } catch { return redactSecrets(text) }
+      }
 
       const version = readPluginVersion()
       const service: LogsSettings = {
@@ -114,6 +126,8 @@ export function createLogsModule(config: LogsConfig): SettingsModule<'logs', Log
             homeDisplay: displayDshHome(home),
             pluginVersion: await version,
             environment: runtimeDescription(),
+            kline,
+            redact,
           })
           return { fileName: result.fileName, text: result.text, bytes: result.bytes, truncated: result.truncated, sources: result.summaries }
         },
@@ -129,6 +143,8 @@ export function createLogsModule(config: LogsConfig): SettingsModule<'logs', Log
           homeDisplay: displayDshHome(home),
           pluginVersion: version,
           environment: runtimeDescription(),
+          kline,
+          redact,
           flush: () => collector.flush(),
         })), 'ftshare-settings: /logs.zip route')
       })

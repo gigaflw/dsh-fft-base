@@ -30,6 +30,7 @@ import {
 } from './contract.js'
 import { LOG_BLIND_SPOTS, loadLogExport, renderLogExport, type ExportOptions } from './export.js'
 import { byteLength, formatArchiveFileName, formatLogTimestamp } from './format.js'
+import type { KlineManifest } from './kline.js'
 import { basename } from 'node:path'
 
 /**
@@ -81,6 +82,8 @@ export interface LogsArchiveManifest {
   /** 归档内除 `manifest.json` 自身之外的条目（它无法记录自己的字节数）。 */
   readonly entries: readonly LogsArchiveEntry[]
   readonly sources: readonly LogsArchiveManifestSource[]
+  /** Current host's K 线 runtime snapshot; absent on hosts without K 线. */
+  readonly kline?: KlineManifest
   readonly blindSpots: readonly string[]
 }
 
@@ -112,7 +115,9 @@ export async function buildLogArchive(options: LogsArchiveOptions): Promise<Logs
   await options.flush?.()
   const pluginVersion = await options.pluginVersion
   const generatedAt = (options.now ?? Date.now)()
-  const { loaded, truncated: logTruncated } = await loadLogExport(options)
+  const kline = typeof options.kline === 'function' ? await options.kline() : options.kline
+  const sourcesIn = kline === undefined ? options.sources : [...options.sources, ...kline.files]
+  const { loaded, truncated: logTruncated } = await loadLogExport({ ...options, sources: sourcesIn })
   const rendered = renderLogExport({
     loaded,
     truncated: logTruncated,
@@ -120,6 +125,7 @@ export async function buildLogArchive(options: LogsArchiveOptions): Promise<Logs
     homeDisplay: options.homeDisplay,
     pluginVersion,
     environment: options.environment,
+    ...(kline === undefined ? {} : { kline: kline.manifest }),
   })
 
   let truncated = logTruncated
@@ -186,6 +192,7 @@ export async function buildLogArchive(options: LogsArchiveOptions): Promise<Logs
     truncated,
     entries,
     sources,
+    ...(kline === undefined ? {} : { kline: kline.manifest }),
     blindSpots: [...LOG_BLIND_SPOTS],
   }
 

@@ -183,6 +183,8 @@ Connection 返回 `{ ok: true, value }` 或 `{ ok: false, error: { code, message
 
 使用注意：桌面端（Electron）下载**不弹保存对话框**，文件落在系统下载目录；日志可能含本地路径与标识，外发前请自查。导出的诊断包里带覆盖范围与盲区清单，用于判断「日志里没有」不等于「没问题」。
 
+诊断包会自动附带当前宿主的 K 线运行环境：`bootstrap.log`、当前 PID 的 `backend-<pid>.log` 与 `backend-<pid>.json`，并在 `manifest.json` 的 `kline` 块里给出 K 线版本、Python 版本、运行阶段、失败分类和依赖状态。只读当前宿主、只按 K 线的文件契约读取；不启动 K 线、不访问网络，也不导出 Key。K 线未知或未安装时 `kline` 块降级为 `unknown`，不影响其他来源。
+
 ## dsh_kline 接入示例与改动清单
 
 完整对照见 [dsh_kline 实际源码 → 接入后代码](docs/kline-integration.md)，基于 `d6253f0` 核对了 `src/index.ts`、`server.py`、`tools/fetch.py` 与启动配置；凭据桥那一段已随上游 `v0.4.0` 发布，对照里的「接入后」示例只作历史记录读。包括 Host 注入／适配器、Python MCP 和图表 HTTP 共用调用点、SDK 动态取 Key，以及哪些私有 IPC 代码仍需 kline 自己实现。
