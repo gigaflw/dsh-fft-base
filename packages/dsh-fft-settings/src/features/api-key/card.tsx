@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FTSHARE_API_KEY_APPLY_URL, FTSHARE_API_KEY_REF, FTSHARE_CREDENTIAL_EVENTS, type SubscribeChanges, type ApiKeyPublicApi } from './contract.js'
 import { FTSHARE_SETTINGS_CARD_SLOT } from '../../core/contract.js'
-import { credentialView, FtshareSettingsModel } from './model.js'
+import { credentialView, FtshareSettingsModel, initialTestResultsView, syncTestResultsView, type TestResultsView } from './model.js'
 import { createApiKeyClient } from './client-api.js'
 import { createSettingsTransport } from '../../core/client-transport.js'
 import type { FtshareSettingsShellContext } from '../../core/shell.js'
@@ -45,7 +45,7 @@ export function ApiKeyCard({ api, subscribeChanges }: { readonly api: ApiKeyPubl
   const { status, busy, message, statusError, save } = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot)
   const [draft, setDraft] = useState('')
   const [highlight, setHighlight] = useState(false)
-  const [testResultsOpen, setTestResultsOpen] = useState(false)
+  const [testResults, setTestResults] = useState<TestResultsView>(initialTestResultsView)
   const [confirmClear, setConfirmClear] = useState(false)
   useEffect(() => model.connect(subscribeChanges), [model, subscribeChanges])
   useEffect(() => {
@@ -63,8 +63,16 @@ export function ApiKeyCard({ api, subscribeChanges }: { readonly api: ApiKeyPubl
   const disabled = busy || !status?.writable
   const validation = status?.validation
   const { label, tone, failed, tested } = credentialView(status)
-  useEffect(() => { setTestResultsOpen(failed) }, [failed, validation?.testedAt, status?.revision])
+  useEffect(() => {
+    setTestResults(previous => syncTestResultsView(previous, {
+      statusReady: status !== undefined,
+      failed,
+      testedAt: validation?.testedAt,
+    }))
+  }, [status, failed, validation?.testedAt])
   useEffect(() => { setConfirmClear(false) }, [status?.revision, busy])
+  const testResultsOpen = testResults.open
+  const toggleTestResults = () => setTestResults(previous => ({ ...previous, open: !previous.open }))
   const configure = async () => { if (await model.configureAndTest(draft)) setDraft('') }
   return <>
     <style>{API_KEY_CARD_CSS}</style>
@@ -109,7 +117,7 @@ export function ApiKeyCard({ api, subscribeChanges }: { readonly api: ApiKeyPubl
       type="button"
       className={`ftshare-test-toggle ftshare-test-${failed ? 'warn' : 'ok'}`}
       aria-expanded={testResultsOpen}
-      onClick={() => setTestResultsOpen(open => !open)}
+      onClick={toggleTestResults}
     >
       <span>测试结果</span>
       <span className="ftshare-test-state">· {failed ? '验证失败' : validation?.status === 'partial' ? '连接正常' : validation?.status === 'limited' ? 'Key 有效，付费接口受限或暂不可用' : '已验证'}</span>

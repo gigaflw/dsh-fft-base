@@ -1,5 +1,38 @@
 import { normalizeApiKey, type ApiKeyPublicApi, type ApiKeyStatus, type ConfigureResult, type SubscribeChanges } from './contract.js'
 export interface SettingsState { status?: ApiKeyStatus; busy: boolean; message: string; statusError?: string; save?: ConfigureResult['save'] }
+
+/** View state for the collapsible test-results panel. */
+export interface TestResultsView {
+  /** True once the first credential status has been read. */
+  readonly hydrated: boolean
+  /** `testedAt` of the result currently represented by the panel. */
+  readonly lastTestedAt?: string
+  readonly open: boolean
+}
+
+/** Fresh state before the first status read. */
+export function initialTestResultsView(): TestResultsView {
+  return { hydrated: false, open: false }
+}
+
+/**
+ * Decide the panel state from one status snapshot.
+ *
+ * The first snapshot is history: open only when it failed. A later snapshot
+ * with a different `testedAt` is a result that just landed, so open even when
+ * it passed or partially passed. Snapshots without a new timestamp preserve a
+ * manual collapse.
+ */
+export function syncTestResultsView(previous: TestResultsView, input: {
+  readonly statusReady: boolean
+  readonly failed: boolean
+  readonly testedAt?: string
+}): TestResultsView {
+  if (!input.statusReady) return previous
+  if (!previous.hydrated) return { hydrated: true, lastTestedAt: input.testedAt, open: input.failed }
+  if (input.testedAt === undefined || input.testedAt === previous.lastTestedAt) return previous
+  return { ...previous, lastTestedAt: input.testedAt, open: true }
+}
 export class FtshareSettingsModel {
   private state: SettingsState = { busy: false, message: '' }
   private listeners = new Set<() => void>()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { credentialView, FtshareSettingsModel } from '../lib/features/api-key/model.js'
+import { credentialView, FtshareSettingsModel, initialTestResultsView, syncTestResultsView } from '../lib/features/api-key/model.js'
 
 test('凭据四态区分匿名测试、付费权限和认证失败', () => {
   const view = (status, configured = true) => credentialView({ configured, validation: { status } })
@@ -64,4 +64,47 @@ test('clear re-reads fallback and transport failure does not claim an unsaved ke
   await model.refresh(); await model.clear(); assert.equal(model.getSnapshot().status.source, 'user-env')
   assert.equal(await model.configureAndTest('test-key'), false)
   assert.match(model.getSnapshot().message, /待确认/); assert.ok(!model.getSnapshot().message.includes('secret'))
+})
+
+
+test('测试结果：历史成功保持收起，新结果展开，手动收起后下一次测试再展开', () => {
+  let view = initialTestResultsView()
+  view = syncTestResultsView(view, { statusReady: false, failed: false, testedAt: undefined })
+  assert.equal(view.hydrated, false)
+
+  // 首次读到历史成功：不弹出。
+  view = syncTestResultsView(view, { statusReady: true, failed: false, testedAt: '2026-12-15T15:00:00.000Z' })
+  assert.equal(view.open, false)
+  assert.equal(view.hydrated, true)
+
+  // 同一结果重复刷新不改变手动收起状态。
+  view = { ...view, open: false }
+  view = syncTestResultsView(view, { statusReady: true, failed: false, testedAt: '2026-12-15T15:00:00.000Z' })
+  assert.equal(view.open, false)
+
+  // 新测试落地（包括成功）自动展开。
+  view = syncTestResultsView(view, { statusReady: true, failed: false, testedAt: '2026-12-15T15:01:00.000Z' })
+  assert.equal(view.open, true)
+
+  // 手动收起后，再测试一次仍展开。
+  view = { ...view, open: false }
+  view = syncTestResultsView(view, { statusReady: true, failed: false, testedAt: '2026-12-15T15:02:00.000Z' })
+  assert.equal(view.open, true)
+})
+
+test('测试结果：首次读到的历史失败仍自动展开', () => {
+  const view = syncTestResultsView(initialTestResultsView(), {
+    statusReady: true,
+    failed: true,
+    testedAt: '2026-12-15T15:00:00.000Z',
+  })
+  assert.equal(view.hydrated, true)
+  assert.equal(view.open, true)
+})
+
+test('测试结果：首次读到未测试后，新结果可以展开', () => {
+  let view = syncTestResultsView(initialTestResultsView(), { statusReady: true, failed: false, testedAt: undefined })
+  assert.equal(view.open, false)
+  view = syncTestResultsView(view, { statusReady: true, failed: false, testedAt: '2026-12-15T15:03:00.000Z' })
+  assert.equal(view.open, true)
 })
