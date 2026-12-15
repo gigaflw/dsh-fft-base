@@ -7,6 +7,24 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.8] - 2026-12-15
+
+诊断包补充 K 线运行环境信息，Key 测试完成后自动展开分项结果。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-settings` 0.8.2
+- `@dsh-ft/dsh-fft-ftshare` 0.4.10
+
+### Added
+
+- 诊断包补充 K 线运行环境与日志。
+
+### Fixed
+
+- Key 测试完成后自动展开分项结果。
+- 宿主版本下限真正生效，兼容 DSH 0.3 的 React 19。
+
 ## [1.5.7] - 2026-12-14
 
 FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端点都改指 `ftai.chat/ftshare-gateway`，旧域 `market.ft.tech/gateway` 不再被请求。
@@ -351,3 +369,4 @@ FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端
 [1.5.4]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.3...v1.5.4
 [1.5.0]: https://github.com/gigaflw/dsh-fft-base/compare/v1.4.2...v1.5.0
 [1.5.5]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.4...v1.5.5
+[1.5.8]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.7...v1.5.8
