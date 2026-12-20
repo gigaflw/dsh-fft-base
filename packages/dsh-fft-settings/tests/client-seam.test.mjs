@@ -13,7 +13,7 @@ import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
 import { registerSettingsSection } from '../lib/core/shell.js'
 import { registerApiKeyCard } from '../lib/features/api-key/card.js'
 import { registerLogsCard } from '../lib/features/logs/card.js'
-import { FTSHARE_API_KEY_APPLY_URL, FTSHARE_API_KEY_REF, FTSHARE_SETTINGS_CARD_SLOT, FTSHARE_SETTINGS_ICON_SLOT, FTSHARE_SETTINGS_SECTION, LOGS_CARD_ID, LOGS_CARD_ORDER } from '../lib/contract.js'
+import { FTSHARE_API_KEY_APPLY_URL, FTSHARE_API_KEY_REF, FTSHARE_SETTINGS_CARD_SLOT, FTSHARE_SETTINGS_ICON_SLOT, FTSHARE_SETTINGS_KEY_READY_SLOT, FTSHARE_SETTINGS_SECTION, LOGS_CARD_ID, LOGS_CARD_ORDER } from '../lib/contract.js'
 
 /** Renderer-shaped slots service over a real SlotCore. */
 function createSlots() {
@@ -83,8 +83,12 @@ test('the section declares the card slot and renders cards registered through it
   assert.equal(section.length, 1)
   assert.deepEqual(section[0].options, { id: FTSHARE_SETTINGS_SECTION.id, order: FTSHARE_SETTINGS_SECTION.order, label: FTSHARE_SETTINGS_SECTION.label })
   // Declaring the child slot is what authorizes the section's render site.
-  assert.deepEqual(section[0].children, { [FTSHARE_SETTINGS_CARD_SLOT]: { kind: 'list', scope: 'root' } })
+  assert.deepEqual(section[0].children, {
+    [FTSHARE_SETTINGS_CARD_SLOT]: { kind: 'list', scope: 'root' },
+    [FTSHARE_SETTINGS_KEY_READY_SLOT]: { kind: 'list', scope: 'root' },
+  })
   assert.deepEqual(slots.core.spec(FTSHARE_SETTINGS_CARD_SLOT), { kind: 'list', scope: 'root' })
+  assert.deepEqual(slots.core.spec(FTSHARE_SETTINGS_KEY_READY_SLOT), { kind: 'list', scope: 'root' })
 
   // The section's own component is the single render site for every card.
   assert.deepEqual(slots.renderSlot(FTSHARE_SETTINGS_CARD_SLOT, {}), [])
@@ -98,6 +102,37 @@ test('the section declares the card slot and renders cards registered through it
 
   disposeSection()
   assert.equal(slots.core.spec(FTSHARE_SETTINGS_CARD_SLOT), undefined)
+  assert.equal(slots.core.spec(FTSHARE_SETTINGS_KEY_READY_SLOT), undefined)
+})
+
+test('a product contributes one dock renderer whose state and host close action reach the card', async () => {
+  const slots = createSlots()
+  declareSettingsShell(slots)
+  const ctx = createContext(slots)
+  const disposeSection = registerSettingsSection(ctx)
+  const disposeCard = registerApiKeyCard(ctx)
+  const closeSettings = () => {}
+  const received = []
+  slots.register({ name: FTSHARE_SETTINGS_KEY_READY_SLOT, id: 'guide', order: 10 }, props => { received.push(props); return `guide-${props.mode}${props.paidAvailable ? '-paid' : ''}` })
+
+  const section = slots.core.entriesOfSlot('settings.section')[0]
+  const tree = section.component({ renderSlot: slots.renderSlot, close: closeSettings })
+  const [, cards] = tree.props.children
+  assert.equal(cards.length, 1)
+  const renderGuide = cards[0].props.guide
+  assert.equal(typeof renderGuide, 'function')
+  // The contribution renders lazily, only when the card invokes the renderer.
+  assert.deepEqual(received, [])
+  assert.deepEqual(renderGuide({ mode: 'preview', paidAvailable: false }), ['guide-preview'])
+  assert.deepEqual(renderGuide({ mode: 'ready', paidAvailable: true }), ['guide-ready-paid'])
+  assert.deepEqual(received, [
+    { mode: 'preview', paidAvailable: false, close: closeSettings },
+    { mode: 'ready', paidAvailable: true, close: closeSettings },
+  ])
+
+  disposeCard()
+  disposeSection()
+  assert.deepEqual(slots.core.entriesOfSlot(FTSHARE_SETTINGS_KEY_READY_SLOT), [])
 })
 
 test('a card that registers before the section waits for the declaration and then renders', async () => {

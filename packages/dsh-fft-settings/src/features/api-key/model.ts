@@ -91,6 +91,58 @@ export class FtshareSettingsModel {
     if (lifetime === this.lifetime) { await this.refresh(); this.update({ busy: false }) }
   }
 }
+/**
+ * Whether the saved credential is usable now: stored and accepted by the
+ * gateway. `limited` still has a valid key (only paid endpoints are closed),
+ * so both accepted outcomes count; saved-but-failed and unverified do not.
+ */
+export function keyUsable(status?: ApiKeyStatus): boolean {
+  const result = status?.validation.status
+  return status?.configured === true && (result === 'passed' || result === 'limited')
+}
+/**
+ * Whether validation positively confirmed the paid endpoint capability.
+ * `passed` means the paid historical-minute probe returned available; a
+ * `limited` result (free tier, or a transient inability to confirm) stays
+ * conservative. This is a capability signal, not a billing-plan lookup.
+ */
+export function keyHasPaidAccess(status?: ApiKeyStatus): boolean {
+  return status?.configured === true && status.validation.status === 'passed' && status.validation.minutes?.status === 'available'
+}
+/** Visual outcome of one check row; `neutral` stays deliberately unstyled. */
+export type CheckTone = 'ok' | 'fail' | 'neutral' | 'skipped'
+export interface CheckItem {
+  readonly key: 'save' | 'remote' | 'apiKey' | 'minutes'
+  readonly label: string
+  readonly message: string
+  readonly tone: CheckTone
+}
+/**
+ * Project the saved result and its validation into the four visible checks.
+ * The paid probe is a capability signal, not part of key validity: a valid key
+ * without that capability is `neutral`, never a failure. Historical panels
+ * without a save result show only the three validation rows.
+ */
+export function validationChecks(save: ConfigureResult['save'] | undefined, validation?: ApiKeyStatus['validation']): CheckItem[] {
+  const items: CheckItem[] = []
+  if (save !== undefined) {
+    items.push({ key: 'save', label: '本次保存', message: save.message, tone: save.status === 'saved' ? 'ok' : 'fail' })
+  }
+  if (validation === undefined) return items
+  const probeTone = (status: string): CheckTone => status === 'available' ? 'ok' : status === 'not_run' ? 'skipped' : 'fail'
+  items.push({ key: 'remote', label: '远端服务', message: validation.remote.message, tone: probeTone(validation.remote.status) })
+  items.push({ key: 'apiKey', label: 'API Key', message: validation.apiKey.message, tone: probeTone(validation.apiKey.status) })
+  const minutesTone = (): CheckTone => {
+    const minutes = validation.minutes
+    if (minutes === undefined) return 'skipped'
+    if (minutes.status === 'available') return 'ok'
+    if (minutes.status === 'not_run') return 'skipped'
+    return validation.status === 'limited' ? 'neutral' : 'fail'
+  }
+  const minutes = validation.minutes
+  if (minutes !== undefined) items.push({ key: 'minutes', label: '付费接口', message: minutes.message, tone: minutesTone() })
+  return items
+}
 function validationMessage(status: string): string {
   return ({
     passed: '远端服务正常，API Key 验证通过',
@@ -107,7 +159,7 @@ function validationMessage(status: string): string {
 /** Key validity is independent of paid access and anonymous connectivity. */
 export function credentialView(status?: ApiKeyStatus) {
   const result = status?.validation.status
-  const valid = result === 'passed' || result === 'limited'
+  const valid = keyUsable(status)
   const failed = result === 'failed' || result === 'key_invalid'
   const tested = valid || failed || result === 'partial'
   const label = !status ? '读取中…' : !status.configured ? '未配置' : valid ? '已验证' : failed ? '验证失败' : '已配置，未验证'

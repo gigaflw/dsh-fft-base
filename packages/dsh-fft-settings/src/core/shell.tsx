@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { PropsRenderSlots, PropsRuntime, SlotCore, SlotMap } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: pulls the `settings.section` SlotMap entry into this program.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
-import { FTSHARE_SETTINGS_CARD_SLOT, FTSHARE_SETTINGS_ICON_SLOT, FTSHARE_SETTINGS_SECTION } from './contract.js'
+import { FTSHARE_SETTINGS_CARD_SLOT, FTSHARE_SETTINGS_ICON_SLOT, FTSHARE_SETTINGS_KEY_READY_SLOT, FTSHARE_SETTINGS_SECTION } from './contract.js'
 import { SETTINGS_CSS } from './styles.js'
 
 /** Section slot this seam contributes into; declared by the settings shell. */
@@ -15,6 +15,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       kind: 'list'
       scope: 'root'
       owner: FtshareSettingsCardOwnerProps
+    }
+    /** Product-owned question dock rendered below the first-run status surface. */
+    'ftshare.settings.key-ready': {
+      kind: 'list'
+      scope: 'root'
+      owner: FtshareKeyReadyOwnerProps
     }
     /**
      * Nav-row icon, declared by the settings shell from 0.2.2 on. Typed
@@ -36,10 +42,24 @@ export interface FtshareSettingsIconOwnerProps {
   /** Whether this section is the selected nav row. */
   active: boolean
 }
-/** Owner share of a card: the section supplies no card-specific props. */
+/** State the card supplies to its product-owned guidance dock. */
+export interface FtshareKeyGuideState {
+  /** `preview` before anything is configured; `ready` after the first successful setup. */
+  readonly mode: 'preview' | 'ready'
+  /** Whether validation positively confirmed the paid interface is usable. */
+  readonly paidAvailable: boolean
+}
+/** Owner share of a key-ready contribution: dock state plus the way out of settings. */
+export interface FtshareKeyReadyOwnerProps extends FtshareKeyGuideState {
+  /** Close the settings panel; supplied by the host through the section owner. */
+  close: () => void
+}
+/** Renders registered guidance for the card-owned dock state. */
+export type FtshareKeyGuideRenderer = (state: FtshareKeyGuideState) => ReactNode
+/** Owner share of a card: the section passes a renderer for its persistent dock. */
 export interface FtshareSettingsCardOwnerProps {
-  /** Marker field: card owner props are intentionally empty. */
-  children?: never
+  /** Product-owned dock content; absent when no contribution is registered. */
+  readonly keyGuide?: FtshareKeyGuideRenderer
 }
 /**
  * The slice of the renderer-owned slots service this seam uses.
@@ -65,16 +85,19 @@ export interface FtshareSettingsShellContext {
 /** Composed props of the section entry: the shell's owner share plus its declared child render. */
 export type FtshareSettingsSectionProps =
   & PropsRuntime<typeof FTSHARE_SETTINGS_SECTION_NAME>
-  & PropsRenderSlots<typeof FTSHARE_SETTINGS_CARD_SLOT>
+  & PropsRenderSlots<typeof FTSHARE_SETTINGS_CARD_SLOT | typeof FTSHARE_SETTINGS_KEY_READY_SLOT>
 
 /**
  * The settings section shell: core CSS variables, the section chrome, and the
  * single render site every card appears at. Cards own everything inside it.
  */
-export function FtshareSettingsSection({ renderSlot }: FtshareSettingsSectionProps): ReactNode {
+export function FtshareSettingsSection({ renderSlot, close }: FtshareSettingsSectionProps): ReactNode {
+  // A renderer rather than a prebuilt element: the card owns the animation
+  // clock and passes changing state into the same mounted contribution.
+  const keyGuide: FtshareKeyGuideRenderer = state => renderSlot(FTSHARE_SETTINGS_KEY_READY_SLOT, { ...state, close })
   return <>
     <style>{SETTINGS_CSS}</style>
-    {renderSlot(FTSHARE_SETTINGS_CARD_SLOT, {})}
+    {renderSlot(FTSHARE_SETTINGS_CARD_SLOT, { keyGuide })}
   </>
 }
 
@@ -92,7 +115,10 @@ export function registerSettingsSection(ctx: FtshareSettingsShellContext): () =>
     {
       name: FTSHARE_SETTINGS_SECTION_NAME,
       ...FTSHARE_SETTINGS_SECTION,
-      children: { [FTSHARE_SETTINGS_CARD_SLOT]: { kind: 'list', scope: 'root' } },
+      children: {
+        [FTSHARE_SETTINGS_CARD_SLOT]: { kind: 'list', scope: 'root' },
+        [FTSHARE_SETTINGS_KEY_READY_SLOT]: { kind: 'list', scope: 'root' },
+      },
     },
     FtshareSettingsSection,
   ))

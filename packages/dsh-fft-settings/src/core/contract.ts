@@ -49,6 +49,17 @@ export const FTSHARE_SETTINGS_SECTION = {
  */
 export const FTSHARE_SETTINGS_CARD_SLOT = 'ftshare.settings.card' as const
 /**
+ * Child slot of {@link FTSHARE_SETTINGS_SECTION} for product-owned guidance
+ * shown inside a card before and after a first-run setup becomes usable.
+ *
+ * The shared settings base owns the transition and the surrounding success
+ * view; a product that knows which next steps make sense contributes them
+ * here in `preview` mode (nothing configured yet) and `ready` mode (the first
+ * setup just succeeded). The owner props carry the host's `close` so a ready
+ * contribution can leave settings and open a conversation.
+ */
+export const FTSHARE_SETTINGS_KEY_READY_SLOT = 'ftshare.settings.key-ready' as const
+/**
  * Nav-row icon slot declared by the host, addressed by the matching section id.
  *
  * Introduced in DSH 0.2.2; on 0.2.1 the slot does not exist and the host keeps
