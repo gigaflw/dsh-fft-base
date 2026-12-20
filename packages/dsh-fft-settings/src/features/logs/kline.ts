@@ -67,7 +67,10 @@ export interface KlineDiagnosticsOptions {
 }
 
 const KLINE_BUNDLE = '@dsh-ft/finance-all-in-one'
-const KLINE_PACKAGE = '@ftshare-lab/dsh-kline'
+// Upstream renamed the package in 0.8.0. Finance bundles from 1.5.1 depend on
+// `superkline`, while older bundles still install the scoped name; keep both so
+// one settings release can read the runtime version from either layout.
+const KLINE_PACKAGES = ['superkline', '@ftshare-lab/dsh-kline'] as const
 const MAX_JSON_BYTES = 256 * 1024
 
 /** Same default cache root the K 线 launcher uses for a DSH host. */
@@ -123,12 +126,15 @@ async function resolveKlineVersion(ctx: KlineDiagnosticsContext | undefined, env
   const baseUrl = ctx?.baseUrl === undefined || ctx.baseUrl === '' ? import.meta.url : ctx.baseUrl
   try {
     const bundle = lookup.packageOf(KLINE_BUNDLE, baseUrl)
-    if (bundle?.dir !== undefined) {
-      const kline = lookup.packageOf(KLINE_PACKAGE, pathToFileURL(join(bundle.dir, 'package.json')).href)
-      if (kline?.version !== undefined) return { version: kline.version, versionSource: 'bundle' }
+    const bundleUrl = bundle?.dir === undefined ? undefined : pathToFileURL(join(bundle.dir, 'package.json')).href
+    for (const packageName of KLINE_PACKAGES) {
+      if (bundleUrl !== undefined) {
+        const nested = lookup.packageOf(packageName, bundleUrl)
+        if (nested?.version !== undefined) return { version: nested.version, versionSource: 'bundle' }
+      }
+      const direct = lookup.packageOf(packageName, baseUrl)
+      if (direct?.version !== undefined) return { version: direct.version, versionSource: 'direct' }
     }
-    const direct = lookup.packageOf(KLINE_PACKAGE, baseUrl)
-    if (direct?.version !== undefined) return { version: direct.version, versionSource: 'direct' }
   } catch {
     // A broken resolution is a missing version, not an export failure.
   }

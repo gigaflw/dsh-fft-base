@@ -102,6 +102,52 @@ test('missing backend JSON keeps the export usable and reports unknown state', a
   assert.equal(diagnostics.manifest.version, '0.7.1')
 })
 
+test('renamed superkline wins over the legacy scoped package', async t => {
+  const root = await tempRoot(t)
+  const bundleDir = join(root, 'bundle')
+  const packages = new Map([
+    ['superkline', { dir: join(bundleDir, 'node_modules/superkline'), version: '0.9.0', nested: true }],
+    ['@ftshare-lab/dsh-kline', { dir: join(bundleDir, 'node_modules/@ftshare-lab/dsh-kline'), version: '0.7.1', nested: true }],
+  ])
+  const diagnostics = await collectKlineDiagnostics({
+    ctx: {
+      baseUrl: 'file:///profile/cordis.yml',
+      get: name => name === 'pluginPackages' ? {
+        packageOf(name, parent) {
+          if (name === '@dsh-ft/finance-all-in-one') return { dir: bundleDir, version: '1.5.1' }
+          const pkg = packages.get(name)
+          return pkg !== undefined && parent.includes(bundleDir) ? pkg : undefined
+        },
+      } : undefined,
+    },
+    env: { ...process.env, DSH_KLINE_CACHE_DIR: join(root, 'cache') },
+    pid: 1,
+    home: root,
+  })
+  assert.equal(diagnostics.manifest.version, '0.9.0')
+  assert.equal(diagnostics.manifest.versionSource, 'bundle')
+})
+
+test('renamed superkline resolves when installed directly without the finance bundle', async t => {
+  const root = await tempRoot(t)
+  const klineDir = join(root, 'node_modules/superkline')
+  const diagnostics = await collectKlineDiagnostics({
+    ctx: {
+      baseUrl: 'file:///profile/cordis.yml',
+      get: name => name === 'pluginPackages' ? {
+        packageOf(packageName) {
+          return packageName === 'superkline' ? { dir: klineDir, version: '0.9.0' } : undefined
+        },
+      } : undefined,
+    },
+    env: { ...process.env, DSH_KLINE_CACHE_DIR: join(root, 'cache') },
+    pid: 1,
+    home: root,
+  })
+  assert.equal(diagnostics.manifest.version, '0.9.0')
+  assert.equal(diagnostics.manifest.versionSource, 'direct')
+})
+
 test('an explicit package root wins over the host lookup', async t => {
   const root = await tempRoot(t)
   const packageRoot = join(root, 'kline-package')
