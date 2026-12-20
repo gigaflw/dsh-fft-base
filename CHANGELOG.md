@@ -7,6 +7,18 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.9] - 2026-12-20
+
+运行诊断兼容 K 线新包名 `superkline`，同时保留对旧包名的识别。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-settings` 0.8.3
+
+### Fixed
+
+- K 线运行版本解析优先识别 `superkline`，旧版金融聚合包仍按 `@ftshare-lab/dsh-kline` 回退。
+
 ## [1.5.8] - 2026-12-15
 
 诊断包补充 K 线运行环境信息，Key 测试完成后自动展开分项结果。
@@ -370,3 +382,4 @@ FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端
 [1.5.0]: https://github.com/gigaflw/dsh-fft-base/compare/v1.4.2...v1.5.0
 [1.5.5]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.4...v1.5.5
 [1.5.8]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.7...v1.5.8
+[1.5.9]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.8...v1.5.9
