@@ -7,6 +7,24 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.10] - 2026-12-21
+
+首次验证 Key 成功后，凭据卡片原地播放分项验证并进入下一步引导；同时修正设置卡片标题间距、验证切换重影与输入框焦点高亮裁切。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-settings` 0.8.4
+
+### Added
+
+- 首次验证 Key 成功后展示下一步引导。
+
+### Fixed
+
+- 验证清单与成功引导切换时不再重影。
+- Key 输入框聚焦高亮完整显示。
+- 设置卡片的普通标题与内容保持统一间距。
+
 ## [1.5.9] - 2026-12-20
 
 运行诊断兼容 K 线新包名 `superkline`，同时保留对旧包名的识别。
@@ -383,3 +401,4 @@ FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端
 [1.5.5]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.4...v1.5.5
 [1.5.8]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.7...v1.5.8
 [1.5.9]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.8...v1.5.9
+[1.5.10]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.9...v1.5.10
