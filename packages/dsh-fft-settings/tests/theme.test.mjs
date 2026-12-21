@@ -241,3 +241,16 @@ test('component geometry consumes the shared radius scale', () => {
     }
   }
 })
+
+test('the shared settings surface normalizes plain card headings and header spacing', () => {
+  const sheet = rules(SETTINGS_CSS)
+  const heading = sheet.find(rule => rule.selector === '.ftshare-settings h2')
+  assert.ok(heading, 'plain h2 inside a card must not fall back to browser margins')
+  assert.match(heading.body, /margin:\s*0\s*;/)
+  assert.match(heading.body, /font-size:\s*18px\s*;/)
+  assert.match(heading.body, /line-height:\s*1\.3\s*;/)
+  const header = sheet.find(rule => rule.selector === '.ftshare-settings header')
+  assert.ok(header)
+  assert.match(header.body, /margin:\s*0 0 14px\s*;/)
+  assert.doesNotMatch(header.body, /margin-bottom:\s*20px/)
+})

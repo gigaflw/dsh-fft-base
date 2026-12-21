@@ -34,10 +34,11 @@ export const SETTINGS_CSS = `
 .ftshare-settings * { box-sizing:border-box; }
 .ftshare-settings .ftshare-section-head { display:flex; align-items:center; gap:10px; margin:0 0 14px; }
 .ftshare-settings .ftshare-section-title { font-size:18px; line-height:1.3; margin:0; }
+.ftshare-settings h2 { font-size:18px; line-height:1.3; margin:0; }
 .ftshare-settings summary { cursor:pointer; min-height:28px; line-height:28px; color:var(--ftshare-muted); font-size:13px; }
 .ftshare-settings h3 { font-size:15px; margin:0 0 12px; }
 .ftshare-settings p { margin:8px 0; color:var(--ftshare-muted); }
-.ftshare-settings header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-bottom:20px; }
+.ftshare-settings header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin:0 0 14px; }
 .ftshare-settings small { display:block; color:var(--ftshare-muted); font-size:12px; margin:5px 0 12px; }
 .ftshare-settings :is(button,input,a,summary,select):focus-visible { outline:2px solid var(--ftshare-accent-on-surface); outline-offset:3px; }
 .ftshare-settings a { color:var(--ftshare-link); }
