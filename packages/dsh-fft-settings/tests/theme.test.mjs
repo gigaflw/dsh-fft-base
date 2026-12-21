@@ -254,3 +254,11 @@ test('the shared settings surface normalizes plain card headings and header spac
   assert.match(header.body, /margin:\s*0 0 14px\s*;/)
   assert.doesNotMatch(header.body, /margin-bottom:\s*20px/)
 })
+
+test('the anchored stage clips height with paint room for focus outlines', () => {
+  const stage = rules(API_KEY_CARD_CSS).find(rule => rule.selector === '.ftshare-settings .fts-stage')
+  assert.ok(stage)
+  assert.match(stage.body, /overflow:\s*hidden\s*;/)
+  assert.match(stage.body, /overflow:\s*clip\s*;/)
+  assert.match(stage.body, /overflow-clip-margin:\s*10px\s*;/)
+})

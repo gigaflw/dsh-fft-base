@@ -48,7 +48,7 @@ export const API_KEY_CARD_CSS = `
 .ftshare-settings .ftshare-test-panel { margin-top:8px; }
 
 /* First-run guidance: one anchored card, with a persistent product dock below. */
-.ftshare-settings .fts-stage { position:relative; overflow:hidden; }
+.ftshare-settings .fts-stage { position:relative; overflow:hidden; overflow:clip; overflow-clip-margin:10px; }
 .ftshare-settings .fts-stage-layer { position:absolute; top:0; left:0; right:0; opacity:0; visibility:hidden; transform:translateY(4px); pointer-events:none; transition:opacity .12s ease,transform .12s ease,visibility 0s linear .12s; }
 .ftshare-settings .fts-stage-layer.is-active { opacity:1; visibility:visible; transform:none; pointer-events:auto; transition:opacity .22s ease .13s,transform .22s ease .13s,visibility 0s linear .13s; }
 .ftshare-settings .fts-stage-layer.is-leaving { pointer-events:none; animation:fts-check-leave .2s ease-in both; }
