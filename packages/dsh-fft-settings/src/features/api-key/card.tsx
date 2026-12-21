@@ -315,7 +315,7 @@ export function ApiKeyCard({ api, subscribeChanges, guide }: { readonly api: Api
     {anchoredActive ? <div className={`ftshare-card fts-anchor-card is-${surfaceLayer}`}>
       <div className="fts-stage" ref={surfaceRef} aria-live="polite">
         <div ref={formLayerRef} className={`fts-stage-layer${surfaceLayer === 'form' ? ' is-active' : ''}`} data-layer="form">{credentialForm}</div>
-        {checklist !== null && <div ref={checkLayerRef} className={`fts-stage-layer${surfaceLayer === 'check' ? ' is-active' : ''}${checklist.phase === 'leaving' ? ' is-leaving' : ''}${checklistFinished ? checklist.usable ? ' is-complete' : ' is-failed' : ''}`} data-layer="check">
+        {checklist !== null && <div ref={checkLayerRef} className={`fts-stage-layer${surfaceLayer === 'check' ? ' is-active' : ''}${checklist.phase === 'leaving' && !checklist.usable ? ' is-leaving' : ''}${checklistFinished ? checklist.usable ? ' is-complete' : ' is-failed' : ''}`} data-layer="check">
           <ChecklistContent checklist={checklist} />
         </div>}
         <div ref={successLayerRef} className={`fts-stage-layer${surfaceLayer === 'success' ? ' is-active' : ''}`} data-layer="success">
