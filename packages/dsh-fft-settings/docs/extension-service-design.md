@@ -198,7 +198,7 @@ export const cockpitSettingsModule: SettingsModule<'cockpit', CockpitSettings> =
 
 ### 6.2 第三方插件（以 `@ftshare-lab/dsh-kline` 为例）
 
-kline 的现状对它有利也有限制：`package.json` 没有 `dependencies`/`peerDependencies`（只有 devDeps），客户端半已经用 `thirdparty/dsh_kline/src/client/index.tsx:47` 的 `ctx.inject(['betterSidebar'], …)` 做可选服务挂载，类型来自 devDependency。接入本缝照抄同一姿势即可：
+kline 的现状对它有利也有限制：`package.json` 没有 `dependencies`/`peerDependencies`（只有 devDeps），客户端半已经用 `thirdparty/SuperKLine/src/client/index.tsx:47` 的 `ctx.inject(['betterSidebar'], …)` 做可选服务挂载，类型来自 devDependency。接入本缝照抄同一姿势即可：
 
 - **主机半**：`ctx.inject(['ftshareSettings'], scoped => scoped.ftshareSettings.modules.register(klineSettingsModule, scoped))`；kline 现在只有 `inject = ['webServer']`，这里新增的是作用域挂载，不是静态 inject（静态 inject 缺服务会让整个宿主半不激活，独立模式会挂）。
 - **浏览器半**：`import type {} from '@ft/dsh-fft-settings/client'` 只为 SlotMap 合并（devDependency，type-only，运行时零依赖），卡片用 4.2 的适配器调 `kline/get`、`kline/set`。
