@@ -7,6 +7,26 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.11] - 2026-12-22
+
+新增本地 FtShare Key 访问策略、安装身份与版本化迁移底座：新安装未配置 Key 时，从首次成功共享取数起提供隐藏的 15 分钟访问窗口；老安装保留原有使用；到期后的共享取数在本地返回固定配置引导。设置页与引导区分缺 Key、本地读取失败和可用状态，付费权限确认按 Key 指纹持久化。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-settings` 0.8.5
+- `@dsh-ft/dsh-fft-ftshare` 0.4.11
+
+### Added
+
+- 老用户的免费示例升级后仍可直接运行
+- 付费权限确认按 Key 保留，仅明确拒绝或换 Key 后失效
+
+### Changed
+
+- 未配置 FtShare Key 时点击免费示例会引导到设置页
+- 需要 FtShare Key 的取数会直接提示到设置页配置
+- 金融设置、引导与说明统一使用 FtShare 和 FtShare Key 文案
+
 ## [1.5.10] - 2026-12-21
 
 首次验证 Key 成功后，凭据卡片原地播放分项验证并进入下一步引导；同时修正设置卡片标题间距、验证切换重影与输入框焦点高亮裁切。
@@ -402,3 +422,4 @@ FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端
 [1.5.8]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.7...v1.5.8
 [1.5.9]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.8...v1.5.9
 [1.5.10]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.9...v1.5.10
+[1.5.11]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.10...v1.5.11
