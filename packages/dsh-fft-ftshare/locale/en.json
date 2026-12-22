@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "FTShare Data",
-    "description": "FTShare market-data access for the FT plugins, with a browsable API catalog."
+    "title": "FtShare Data",
+    "description": "FtShare market-data access for the FT plugins, with a browsable API catalog."
   }
 }

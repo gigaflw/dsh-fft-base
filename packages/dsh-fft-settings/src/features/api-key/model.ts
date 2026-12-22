@@ -60,7 +60,7 @@ export class FtshareSettingsModel {
     let value: string
     try { value = normalizeApiKey(input) } catch (error) { this.update({ message: (error as Error).message }); return false }
     const lifetime = this.lifetime
-    this.update({ busy: true, save: undefined, message: '正在保存并检查远端服务和 API Key…' })
+    this.update({ busy: true, save: undefined, message: '正在保存并检查远端服务和 FtShare Key…' })
     let saved = false
     try {
       const result = await this.api.configureAndTest(value)
@@ -73,7 +73,7 @@ export class FtshareSettingsModel {
   async testConnection(): Promise<void> {
     if (this.state.busy || !this.state.status) return
     const lifetime = this.lifetime
-    this.update({ busy: true, message: '正在检查远端服务和当前 API Key…' })
+    this.update({ busy: true, message: '正在检查远端服务和当前 FtShare Key…' })
     try {
       const result = await this.api.testConnection()
       if (lifetime === this.lifetime) this.update({ message: validationMessage(result.status) })
@@ -107,6 +107,9 @@ export function keyUsable(status?: ApiKeyStatus): boolean {
  * conservative. This is a capability signal, not a billing-plan lookup.
  */
 export function keyHasPaidAccess(status?: ApiKeyStatus): boolean {
+  // A host with the access ledger is authoritative: a permission denial from a
+  // real request can revoke the proof while the in-memory probe still says passed.
+  if (status?.access !== undefined) return status.configured === true && status.access.paidConfirmed === true
   return status?.configured === true && status.validation.status === 'passed' && status.validation.minutes?.status === 'available'
 }
 /** Visual outcome of one check row; `neutral` stays deliberately unstyled. */
@@ -131,7 +134,7 @@ export function validationChecks(save: ConfigureResult['save'] | undefined, vali
   if (validation === undefined) return items
   const probeTone = (status: string): CheckTone => status === 'available' ? 'ok' : status === 'not_run' ? 'skipped' : 'fail'
   items.push({ key: 'remote', label: '远端服务', message: validation.remote.message, tone: probeTone(validation.remote.status) })
-  items.push({ key: 'apiKey', label: 'API Key', message: validation.apiKey.message, tone: probeTone(validation.apiKey.status) })
+  items.push({ key: 'apiKey', label: 'FtShare Key', message: validation.apiKey.message, tone: probeTone(validation.apiKey.status) })
   const minutesTone = (): CheckTone => {
     const minutes = validation.minutes
     if (minutes === undefined) return 'skipped'
@@ -145,9 +148,9 @@ export function validationChecks(save: ConfigureResult['save'] | undefined, vali
 }
 function validationMessage(status: string): string {
   return ({
-    passed: '远端服务正常，API Key 验证通过',
-    limited: 'API Key 有效；付费接口受限或暂不可用',
-    key_invalid: 'API Key 未通过认证，请检查或重新获取',
+    passed: '远端服务正常，FtShare Key 验证通过',
+    limited: 'FtShare Key 有效；付费接口受限或暂不可用',
+    key_invalid: 'FtShare Key 未通过认证，请检查或重新获取',
     partial: '远端服务正常，请查看分项结果',
     failed: '测试未通过，请查看分项结果',
     not_run: '未执行测试，请先确认凭据配置',

@@ -1,7 +1,7 @@
 {
   "name": "@dsh-ft/dsh-fft-ftshare",
   "version": "0.4.10",
-  "description": "FTShare 数据底座：全 bundle 唯一出站、一处四态归一、一处模型可见面，并随包发布上游接口目录。",
+  "description": "FtShare 数据底座：全 bundle 唯一出站、一处四态归一、一处模型可见面，并随包发布上游接口目录。",
   "license": "MIT",
   "homepage": "https://github.com/gigaflw/dsh-fft-base/tree/dev/packages/dsh-fft-ftshare#readme",
   "repository": {
@@ -79,7 +79,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "catalog": "pnpm run build && node scripts/build-catalog.mjs",
     "catalog:check": "pnpm run build && node scripts/build-catalog.mjs --check",
-    "test": "pnpm run build && node scripts/test-upstream.mjs && node scripts/test-projection.mjs && node scripts/test-service.mjs && node scripts/test-gateway-utm.mjs && node scripts/test-gateway-domain.mjs && node scripts/test-catalog.mjs && node scripts/test-mask.mjs && node scripts/test-crossplane.mjs"
+    "test": "pnpm run build && node scripts/test-upstream.mjs && node scripts/test-projection.mjs && node scripts/test-service.mjs && node scripts/test-key-gate.mjs && node scripts/test-gateway-utm.mjs && node scripts/test-gateway-domain.mjs && node scripts/test-catalog.mjs && node scripts/test-mask.mjs && node scripts/test-crossplane.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0"

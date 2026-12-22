@@ -111,7 +111,7 @@ test('holidays, closed markets and delayed data do not invalidate successful che
     assert.equal(report.status, 'passed')
     assert.equal(report.remote.status, 'available')
     assert.equal(report.apiKey.status, 'available')
-    assert.equal(report.apiKey.message, 'API Key 有效')
+    assert.equal(report.apiKey.message, 'FtShare Key 有效')
   }
 })
 test('malformed envelopes, upstream errors and oversized responses are not healthy', async () => {

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import * as plugin from '../lib/index.js'
@@ -6,6 +9,16 @@ import * as plugin from '../lib/index.js'
 const REF = 'FTSHARE_API_KEY'
 
 async function boot(t, event = 'credentials/reference-updated') {
+  // Plugin apply now persists installation identity and Key state. Never let a
+  // unit test observe a fake Key in the developer's real DSH home.
+  const home = mkdtempSync(join(tmpdir(), 'ftshare-credentials-'))
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  t.after(() => {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+    rmSync(home, { recursive: true, force: true })
+  })
   const ctx = new Context()
   let saved
   let inherited

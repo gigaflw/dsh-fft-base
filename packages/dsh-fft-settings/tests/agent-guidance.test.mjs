@@ -85,7 +85,7 @@ test('keeps both texts inside their prompt budget and names only shipped tools',
     assert.ok(!FT_SERVICES_TEXT.includes(token), `FT_SERVICES_TEXT must not name ${token}: the FT preset no longer mounts it`)
   }
   assert.ok(FT_DATA_POLICY_TEXT.length <= 80, `FT_DATA_POLICY_TEXT is ${FT_DATA_POLICY_TEXT.length} chars`)
-  for (const token of ['FTShare', '投资建议']) {
+  for (const token of ['FtShare', '投资建议']) {
     assert.ok(FT_DATA_POLICY_TEXT.includes(token), `FT_DATA_POLICY_TEXT must name ${token}`)
   }
 })
@@ -123,10 +123,11 @@ test('never states the identity as a section, so the preset renders it once', as
 
 test('renders the credential fact only once the key is known to be missing', async t => {
   let configured = true
+  let freeRunAvailable = false
   let notify = () => {}
   const { prompt } = await boot(t, {
     apiKey: {
-      async describe() { return { configured } },
+      async describe() { return { configured, access: { freeRunAvailable, paidConfirmed: false } } },
       subscribe(listener) { notify = listener; return () => { notify = () => {} } },
     },
   })
@@ -144,6 +145,19 @@ test('renders the credential fact only once the key is known to be missing', asy
   notify()
   await Promise.resolve()
   assert.equal(fact.text(), FT_CREDENTIALS_MISSING_TEXT, 'a missing key must render its guidance')
+
+  // No saved Key does not mean no access: legacy and an active post-install
+  // window may run shared calls, so the model must not be told to stop.
+  configured = false
+  freeRunAvailable = true
+  notify()
+  await Promise.resolve()
+  assert.equal(fact.text(), '', 'runnable no-Key access must not emit the blocking missing-Key fact')
+
+  freeRunAvailable = false
+  notify()
+  await Promise.resolve()
+  assert.equal(fact.text(), FT_CREDENTIALS_MISSING_TEXT, 'expired access without a Key restores guidance')
 
   configured = true
   notify()

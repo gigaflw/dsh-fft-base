@@ -23,6 +23,7 @@ import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveDshHome } from './features/logs/home.js'
+import { ensureInstallation, SETTINGS_PRESET_STORE_ID } from './features/installation/index.js'
 
 /** The preset this bundle wants as the default. */
 export const DEFAULT_PRESET_ID = 'ft-finance'
@@ -129,6 +130,9 @@ async function claimDefaultPreset(
   await mkdir(dirname(file), { recursive: true })
   const claim = { preset: DEFAULT_PRESET_ID, at: new Date().toISOString(), ...(backup === undefined ? {} : { backup }) }
   await writeFile(file, `${JSON.stringify(claim, null, 2)}\n`)
+  // Fresh installation: ensureInstallation ran before this write and marked
+  // the store absent; record its schema now that the claim is durable.
+  ensureInstallation().recordStore(SETTINGS_PRESET_STORE_ID, 0)
 }
 
 /**

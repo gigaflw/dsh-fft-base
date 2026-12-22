@@ -51,7 +51,7 @@ assert.ok(after, '真实形状的载荷必须渲染出内容')
 assert.ok(after.includes('symbol：600519.XSHG'), '标量字段必须完整渲染')
 assert.ok(after.includes('close 1274.89'), '非情报卡片形状的行也要如实摊开')
 assert.ok(after.includes('rows（2 条）'), '数组必须摊开')
-assert.ok(after.includes('数据源 FTShare · 2026-10-13 06:00 UTC'), '出处必须带上')
+assert.ok(after.includes('数据源 FtShare · 2026-10-13 06:00 UTC'), '出处必须带上')
 assert.ok(!after.includes('220 bars'), '投影结果里不该出现裸计数摘要')
 // —— 空结果写「无数据」而不是 0（P8）——
 assert.equal(renderGenericPayload({ ok: true, data: [] }), 'data：无数据', '空数组写「无数据」而不是 0')
@@ -98,7 +98,7 @@ assert.ok(byteLength(many) <= BUDGET, `工具结果也要落在预算内（实�
 assert.ok(many.includes('本次 500 行'), '截断说明要报总行数')
 assert.ok(/已显示前 \d+ 行/u.test(many), '截断说明要报已给到哪')
 assert.ok(many.includes('成批取数建议用官方 Python SDK ftshare'), '截断说明要指向官方 SDK')
-assert.ok(many.trimEnd().split('\n').at(-1).includes('数据源 FTShare'), '数据来源行不许被截掉')
+assert.ok(many.trimEnd().split('\n').at(-1).includes('数据源 FtShare'), '数据来源行不许被截掉')
 assert.equal(many.split('\n')[0], '公告（按日期）（ft_v1_report_announcements_list）：可用', '标题行不许被截掉')
 
 const few = renderCallResult('公告（按日期）', 'ft_v1_report_announcements_list', {

@@ -58,14 +58,14 @@ test('探测失败各写一条 warn（target/status/durationMs），成功与 no
   assert.equal(down.remote.status, 'network_error')
   assert.equal(down.apiKey.status, 'not_run')
   assert.equal(remote.warns.length, 2)
-  const detail = remote.warns.find(warn => warn.message === 'FTShare 探测未通过')
+  const detail = remote.warns.find(warn => warn.message === 'FtShare 探测未通过')
   assert.ok(detail, '网络失败没有写分项 warn')
   assert.deepEqual(Object.keys(detail.fields).sort(), ['durationMs', 'status', 'target'])
   assert.equal(detail.fields.target, 'apiKey')
   assert.equal(detail.fields.status, 'network_error')
   assert.equal(Number.isFinite(detail.fields.durationMs), true)
   assert.ok(detail.fields.durationMs >= 0)
-  const failedSummary = remote.warns.find(warn => warn.message === 'FTShare 验证未完全通过')
+  const failedSummary = remote.warns.find(warn => warn.message === 'FtShare 验证未完全通过')
   assert.ok(failedSummary, '失败结论没有写汇总 warn')
   assert.deepEqual(failedSummary.fields, { result: 'failed', remote: 'network_error', apiKey: 'not_run', minutes: 'not_run' })
 
@@ -81,7 +81,7 @@ test('探测失败各写一条 warn（target/status/durationMs），成功与 no
   const minuteWarn = keyed.warns.find(warn => warn.fields.target === 'minutes')
   assert.ok(minuteWarn, '分钟行情被拒没有写分项 warn')
   assert.equal(minuteWarn.fields.status, 'permission_denied')
-  const summary = keyed.warns.find(warn => warn.message === 'FTShare 验证未完全通过')
+  const summary = keyed.warns.find(warn => warn.message === 'FtShare 验证未完全通过')
   assert.ok(summary, '受限结论没有写汇总 warn')
   assert.deepEqual(summary.fields, { result: 'limited', remote: 'available', apiKey: 'available', minutes: 'permission_denied' })
 
@@ -106,7 +106,7 @@ test('验证服务异常 / 凭据不可确认 / 保存失败各写一条 warn，
   const throwing = createApiKeySettings(store({ resolve: async () => 'test-key' }), async () => { throw new Error('test-secret') }, broken)
   const brokenReport = await throwing.api.testConnection()
   assert.equal(brokenReport.status, 'failed')
-  assert.deepEqual(broken.warns, [{ message: 'FTShare 验证服务异常', fields: { stage: 'validate', code: 'validator_failed' } }])
+  assert.deepEqual(broken.warns, [{ message: 'FtShare 验证服务异常', fields: { stage: 'validate', code: 'validator_failed' } }])
 
   // 2）验证后无法确认生效凭据 → { stage: 'resolve', code: 'credential_unavailable' }
   const unavailable = fakeLogger()
@@ -116,14 +116,14 @@ test('验证服务异常 / 凭据不可确认 / 保存失败各写一条 warn，
   }), async () => structuredClone(passed), unavailable)
   const gone = await flaky.api.testConnection()
   assert.equal(gone.status, 'failed')
-  assert.deepEqual(unavailable.warns, [{ message: 'FTShare 凭据不可确认', fields: { stage: 'resolve', code: 'credential_unavailable' } }])
+  assert.deepEqual(unavailable.warns, [{ message: 'FtShare 凭据不可确认', fields: { stage: 'resolve', code: 'credential_unavailable' } }])
 
   // 3）保存失败 → { code: 'save_failed' }
   const failing = fakeLogger()
   const unwritable = createApiKeySettings(store({ set: async () => { throw new Error('test-secret') } }), async () => structuredClone(passed), failing)
   const saved = await unwritable.api.configureAndTest('test-secret')
   assert.equal(saved.save.code, 'save_failed')
-  assert.deepEqual(failing.warns, [{ message: 'FTShare API Key 保存失败', fields: { code: 'save_failed' } }])
+  assert.deepEqual(failing.warns, [{ message: 'FtShare Key 保存失败', fields: { code: 'save_failed' } }])
 
   // 成功路径：保存 + 验证都通过 ⇒ 三条都不出现。
   const quiet = fakeLogger()
@@ -163,7 +163,7 @@ test('插件入口传插件名 logger：warn 带字段落进采集器，且不�
 
   const result = await ctx.ftshareSettings.apiKey.configureAndTest('test-secret')
   assert.equal(result.save.code, 'save_failed')
-  const warn = messages.find(message => message.type === 'warn' && message.args[0] === 'FTShare API Key 保存失败')
+  const warn = messages.find(message => message.type === 'warn' && message.args[0] === 'FtShare Key 保存失败')
   assert.ok(warn, '保存失败没有写 warn')
   // 无参 ctx.logger() ⇒ logger name 就是插件名（规格 §2 第 4 条）。
   assert.equal(warn.name, '@dsh-ft/dsh-fft-settings')
@@ -172,6 +172,6 @@ test('插件入口传插件名 logger：warn 带字段落进采集器，且不�
 
   await ctx.ftshareSettings.logs.flush()
   const text = await readFile(join(home, 'logs', 'ft', 'current.log'), 'utf8')
-  assert.match(text, /WARN {2}@dsh-ft\/dsh-fft-settings FTShare API Key 保存失败 code=save_failed/)
+  assert.match(text, /WARN {2}@dsh-ft\/dsh-fft-settings FtShare Key 保存失败 code=save_failed/)
   assert.ok(!text.includes('test-secret'))
 })

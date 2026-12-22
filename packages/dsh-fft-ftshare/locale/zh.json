@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "FTShare 数据",
-    "description": "为 FT 插件提供 FTShare 行情接口，并内置可浏览的接口目录。"
+    "title": "FtShare 数据",
+    "description": "为 FT 插件提供 FtShare 行情接口，并内置可浏览的接口目录。"
   }
 }

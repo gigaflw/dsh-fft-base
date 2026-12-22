@@ -10,7 +10,7 @@ const FTSHARE_SETTINGS_SECTION_NAME = 'settings.section' as const
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
-    /** One card inside the FTShare settings section; `order` sets its position. */
+    /** One card inside the FtShare settings section; `order` sets its position. */
     'ftshare.settings.card': {
       kind: 'list'
       scope: 'root'
@@ -48,6 +48,14 @@ export interface FtshareKeyGuideState {
   readonly mode: 'preview' | 'ready'
   /** Whether validation positively confirmed the paid interface is usable. */
   readonly paidAvailable: boolean
+  /** Whether the free-tier questions may launch now. Never carries timing. */
+  readonly freeRunAvailable?: boolean
+  /** Fresh host check used at click time so a hidden window cannot go stale. */
+  readonly canRunFree?: () => Promise<boolean>
+  /** Called when a free question was clicked but now requires a Key. */
+  readonly onKeyRequired?: () => void
+  /** Called when the live access check failed, distinct from a confirmed Key requirement. */
+  readonly onCheckFailed?: () => void
 }
 /** Owner share of a key-ready contribution: dock state plus the way out of settings. */
 export interface FtshareKeyReadyOwnerProps extends FtshareKeyGuideState {

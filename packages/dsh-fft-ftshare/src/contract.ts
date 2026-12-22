@@ -110,7 +110,23 @@ export interface FtshareSource {
 export interface FtshareCallOptions {
   /** 调用方取消信号；已取消时立刻返回 `failed`，不发起连接。 */
   signal?: AbortSignal
+  /**
+   * Committed agent-turn identity supplied by the tool plane. Browser and
+   * background consumers omit it and receive no in-flight-turn protection.
+   */
+  turn?: FtshareTurnRef
 }
+
+export interface FtshareTurnRef {
+  readonly sessionId: string
+  readonly turn: number
+}
+
+/** Local denial when no saved FtShare Key and no temporary access is available. */
+export const FTSHARE_KEY_REQUIRED_CODE = 'FTSHARE_KEY_REQUIRED' as const
+export const FTSHARE_KEY_REQUIRED_MESSAGE = '需要 FtShare Key，请在设置页配置后继续。' as const
+export const FTSHARE_CREDENTIAL_UNAVAILABLE_CODE = 'FTSHARE_CREDENTIAL_UNAVAILABLE' as const
+export const FTSHARE_CREDENTIAL_UNAVAILABLE_MESSAGE = '暂时无法读取 FtShare Key，请稍后重试。' as const
 
 /** 上游 FTShare MCP 网关暴露的一个工具。 */
 export interface FtshareToolInfo {

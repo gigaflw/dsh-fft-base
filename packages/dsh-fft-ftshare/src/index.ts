@@ -27,17 +27,27 @@ import type { Context, Logger } from '@deepseek-ai/cordis'
  */
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    ftshareSettings?: { apiKey: { resolve(): Promise<string | undefined> } }
+    ftshareSettings?: {
+      apiKey: {
+        resolve(): Promise<string | undefined>
+        access?: FtshareAccessGate
+      }
+    }
   }
 }
 
 import {
   FTSHARE_DATA_SERVICE,
+  FTSHARE_KEY_REQUIRED_CODE,
+  FTSHARE_KEY_REQUIRED_MESSAGE,
+  FTSHARE_CREDENTIAL_UNAVAILABLE_CODE,
+  FTSHARE_CREDENTIAL_UNAVAILABLE_MESSAGE,
   type FtshareCallResult,
   type FtshareCallState,
   type FtshareDataService,
   type FtshareNotice,
   type FtshareToolInfo,
+  type FtshareTurnRef,
 } from './contract.js'
 import { asText, classifyFailure, fingerprintOf, isRecord, permissionNoticeFromPayload, stringifyQuietly } from './errors.js'
 import { rowsOf } from './rows.js'
@@ -86,6 +96,31 @@ export interface FtshareDataServiceOptions {
   now?: () => Date
   /** 失败账本；缺省用进程级实例，测试传隔离实例。 */
   statusStore?: FailureStore
+  /** Host-side Key access gate; absent only in standalone/bare embeddings. */
+  accessGate?: FtshareAccessGate
+}
+
+/** Structural slice of the settings host's Key-access ledger. */
+export interface FtshareAccessGate {
+  authorize(input?: { readonly turn?: FtshareTurnRef }): Promise<{
+    allowed: boolean
+    keyed: boolean
+    protectedTurn?: boolean
+    keyFingerprint?: string
+    /** Credential unavailable locally; distinct from a confirmed Key requirement. */
+    unavailable?: boolean
+    /** Exact resolved credential to send on an allowed call. */
+    credential?: { key?: string }
+  }>
+  recordOutcome(outcome: {
+    keyed: boolean
+    ok: boolean
+    state: FtshareCallState
+    code?: string
+    keyFingerprint?: string
+    transient?: boolean
+  }): Promise<void>
+  turnForAgent(agentId: string | undefined): FtshareTurnRef | undefined
 }
 
 /**
@@ -300,30 +335,82 @@ const TOOLS_TTL_MS = 5 * 60_000
 export function createFtshareDataService(options: FtshareDataServiceOptions): FtshareDataService {
   const now = options.now ?? (() => new Date())
   const store = options.statusStore ?? statusStore
+  const gate = options.accessGate
   let cache: { tools: readonly FtshareToolInfo[]; at: number } | undefined
 
   return {
     async call(interfaceName, args = {}, callOptions): Promise<FtshareCallResult> {
       const source = { name: 'FTShare' as const, fetchedAt: now().toISOString() }
       const startedAt = Date.now()
+      let keyed = false
+      let keyFingerprint: string | undefined
+      let credential: { key?: string } | undefined
+      let credentialUnavailable = false
+      let authorizationUnavailable = false
+      if (gate !== undefined) {
+        let allowed = false
+        try {
+          const authorization = await gate.authorize(callOptions?.turn === undefined ? undefined : { turn: callOptions.turn })
+          allowed = authorization.allowed
+          keyed = authorization.keyed
+          keyFingerprint = authorization.keyFingerprint
+          credential = authorization.credential
+          authorizationUnavailable = authorization.unavailable === true
+        } catch (error) {
+          // A configured gate that cannot decide is never permission to call
+          // the gateway. Only a genuinely absent gate uses the compatibility path.
+          options.logger?.warn('ftshare.key_gate_unavailable', { message: error instanceof Error ? error.message : String(error) })
+          allowed = false
+        }
+        if (!allowed) {
+          credentialUnavailable = authorizationUnavailable
+          return {
+            ok: false,
+            state: 'denied',
+            rows: [],
+            notice: credentialUnavailable
+              ? { code: FTSHARE_CREDENTIAL_UNAVAILABLE_CODE, message: FTSHARE_CREDENTIAL_UNAVAILABLE_MESSAGE, retryable: true }
+              : { code: FTSHARE_KEY_REQUIRED_CODE, message: FTSHARE_KEY_REQUIRED_MESSAGE, retryable: false },
+            source,
+          }
+        }
+      }
+      const settle = async (result: FtshareCallResult): Promise<FtshareCallResult> => {
+        if (gate !== undefined) {
+          try {
+            const notice = result.notice
+            const diagnostic = `${notice?.code ?? ''} ${notice?.upstream?.raw ?? ''}`.toLowerCase()
+            const transient = notice?.upstream?.status === 429 || /temporarily_banned|rate.?limit|too.?many|quota|临时限制|限流|配额/.test(diagnostic)
+            await gate.recordOutcome({
+              keyed, ok: result.ok, state: result.state,
+              ...(notice?.code === undefined ? {} : { code: notice.code }),
+              ...(keyFingerprint === undefined ? {} : { keyFingerprint }),
+              ...(transient ? { transient: true } : {}),
+            })
+          } catch (error) {
+            options.logger?.warn('ftshare.key_access_record_failed', { message: error instanceof Error ? error.message : String(error) })
+          }
+        }
+        return result
+      }
       try {
-        const { value } = await options.transport.call(interfaceName, args, callOptions)
+        const { value } = await options.transport.call(interfaceName, args, { ...callOptions, ...(credential === undefined ? {} : { credential }) })
         const observation = observePayload(value)
-        if (observation.rows.length > 0) return { ok: true, state: 'available', rows: observation.rows, source }
+        if (observation.rows.length > 0) return await settle({ ok: true, state: 'available', rows: observation.rows, source })
         // 成功信封 + 显式权限标记 = denied，不是没有数据。这是 P8 的第二种形态。
         const gated = permissionNoticeFromPayload(interfaceName, value)
         if (gated !== undefined) {
           recordFailure(options.logger, store, interfaceName, 'denied', gated, Date.now() - startedAt)
-          return { ok: false, state: 'denied', rows: [], notice: gated, source }
+          return await settle({ ok: false, state: 'denied', rows: [], notice: gated, source })
         }
-        if (observation.emptyEvidence) return { ok: true, state: 'empty', rows: [], source }
+        if (observation.emptyEvidence) return await settle({ ok: true, state: 'empty', rows: [], source })
         const notice = unrecognizedPayloadNotice(value, observation.keys)
         recordFailure(options.logger, store, interfaceName, 'failed', notice, Date.now() - startedAt)
-        return { ok: false, state: 'failed', rows: [], notice, source }
+        return await settle({ ok: false, state: 'failed', rows: [], notice, source })
       } catch (error) {
         const { state, notice } = classifyFailure(error, interfaceName)
         recordFailure(options.logger, store, interfaceName, state, notice, Date.now() - startedAt)
-        return { ok: false, state, rows: [], notice, source }
+        return await settle({ ok: false, state, rows: [], notice, source })
       }
     },
 
@@ -388,5 +475,42 @@ export function apply(ctx: Context, config?: FtshareDataConfig): void {
     logger,
   })
   const host = ctx as ProviderHost
-  host.provide(FTSHARE_DATA_SERVICE, createFtshareDataService({ transport, logger }))
+  host.provide(FTSHARE_DATA_SERVICE, createFtshareDataService({
+    transport,
+    logger,
+    accessGate: {
+      authorize: async input => {
+        let key: string | undefined
+        try {
+          const apiKey = ctx.ftshareSettings?.apiKey
+          if (apiKey === undefined) {
+            logger.warn('ftshare.api_key_namespace_missing', { message: '设置服务未注册 API Key 命名空间，FTShare 取数将不可用' })
+            return { allowed: false, keyed: false, unavailable: true }
+          }
+          // Resolve exactly once per call. The resolved credential is both
+          // fingerprinted for policy and forwarded verbatim to the transport.
+          key = asText(await apiKey.resolve())
+        } catch (error) {
+          logger.warn('ftshare.api_key_resolve_failed', { message: error instanceof Error ? error.message : String(error) })
+          return { allowed: false, keyed: false, unavailable: true }
+        }
+        const access = ctx.ftshareSettings?.apiKey.access
+        const authInput = { ...(input ?? {}), resolvedKey: key === undefined ? null : key }
+        if (access === undefined) {
+          return key === undefined
+            ? { allowed: true, keyed: false, credential: {} }
+            : { allowed: true, keyed: true, credential: { key } }
+        }
+        const authorization = await access.authorize(authInput)
+        // Keep the secret out of the policy controller; only the wrapper hands
+        // it to the transport after the controller has bound its fingerprint.
+        return { ...authorization, credential: key === undefined ? {} : { key } }
+      },
+      recordOutcome: async outcome => {
+        const access = ctx.ftshareSettings?.apiKey.access
+        if (access !== undefined) await access.recordOutcome(outcome)
+      },
+      turnForAgent: agentId => ctx.ftshareSettings?.apiKey.access?.turnForAgent(agentId),
+    },
+  }))
 }

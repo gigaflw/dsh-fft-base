@@ -1,8 +1,8 @@
-# FTShare Settings：共享设置、远端服务与 API Key 检测
+# FtShare Settings：共享设置、远端服务与 FtShare Key 检测
 
-`@dsh-ft/dsh-fft-settings`（原 `@ft/dsh-ftshare-settings`）是 DSH 共享设置插件。Host 服务为 **`ctx.ftshareSettings`**，API Key 的所有能力位于 **`apiKey` 命名空间**，运行日志采集与导出位于 **`logs` 命名空间**；未来主题、用户偏好应作为 `theme`、`preferences` 等同级命名空间扩展，不能混入 `apiKey`。
+`@dsh-ft/dsh-fft-settings`（原 `@ft/dsh-ftshare-settings`）是 DSH 共享设置插件。Host 服务为 **`ctx.ftshareSettings`**，FtShare Key 的所有能力位于 **`apiKey` 命名空间**，运行日志采集与导出位于 **`logs` 命名空间**；未来主题、用户偏好应作为 `theme`、`preferences` 等同级命名空间扩展，不能混入 `apiKey`。
 
-当前只实现 API Key 管理、远端服务检查与 Key 验证，以及**常驻的运行日志采集器**（落盘 `$DSH_HOME/logs/ft/`）与设置页导出卡片；未实现主题／用户偏好的持久化接口，也不提供行情查询、图表、通用 SDK 代理或 Python 凭据桥。Key 由 DSH `credentials` 服务存储，本插件不保存第二份密钥文件。原未发布的 `ftshareCredentials` 草案已替换，不保留旧服务别名。
+当前只实现 FtShare Key 管理、远端服务检查与 Key 验证，以及**常驻的运行日志采集器**（落盘 `$DSH_HOME/logs/ft/`）与设置页导出卡片；未实现主题／用户偏好的持久化接口，也不提供行情查询、图表、通用 SDK 代理或 Python 凭据桥。Key 由 DSH `credentials` 服务存储，本插件不保存第二份密钥文件。原未发布的 `ftshareCredentials` 草案已替换，不保留旧服务别名。
 
 ## 从 npm 安装
 
@@ -22,7 +22,7 @@ dsh plugin add @dsh-ft/dsh-fft-settings
 - 本包没有修改 dsh_kline。下面的 kline 代码是接入示例，不代表消费者已经完成适配。
 - 不读取 `.credentials.yaml`、不解析 kline 的旧 JSON 文件、不把 Key 写入普通 settings 或 localStorage，不通过修改全局 `process.env` 同步运行中消费者。
 - 设置页有访问凭据与运行日志两张卡；本插件不展示应用版本，也不提供检查更新入口。
-- 核心 `src/core/` 不得出现特性词汇或依赖 `src/features/`（由 `tests/architecture.test.mjs` 守护）；内置 API Key 与第三方走同一套注册路径，没有内部后门。
+- 核心 `src/core/` 不得出现特性词汇或依赖 `src/features/`（由 `tests/architecture.test.mjs` 守护）；内置 FtShare Key 与第三方走同一套注册路径，没有内部后门。
 
 
 ## Host API v1
@@ -56,7 +56,7 @@ const result = await apiKey.configureAndTest(userInput)
 //   validation: {
 //     status: 'limited',
 //     remote: { status: 'available', message: '远端服务正常' },
-//     apiKey: { status: 'available', message: 'API Key 有效' },
+//     apiKey: { status: 'available', message: 'FtShare Key 有效' },
 //     minutes: { status: 'permission_limited', message: '免费档不含，付费档可用' },
 //     testedAt: '2026-12-11T00:00:00.000Z'
 //   }
@@ -74,11 +74,11 @@ const result = await apiKey.configureAndTest(userInput)
 
 | 结果字段 | 检测目的 | 固定请求 | 何时执行 |
 | --- | --- | --- | --- |
-| `validation.remote` | 网关是否在应答 | 与 `apiKey` 同一次日 K 请求 | 总是（未配置 Key 时发匿名请求） |
+| `validation.remote` | 网关是否在应答 | 与 `apiKey` 同一次日 K 请求 | 总是（未配置 Key 时发出不带 Key 的探测请求） |
 | `validation.apiKey` | 当前 Key 是否被接受 | `GET https://ftai.chat/ftshare-gateway/api/v1/market/data/stock-candlesticks` | 总是 |
 | `validation.minutes` | 分钟行情这个付费能力是否开通 | `GET https://ftai.chat/ftshare-gateway/api/v2/market/data/stock_minutes` | 仅当 Key 被接受 |
 
-先带 Key 打日 K：401 直接判 Key 无效，不再请求分钟接口（一轮 1 次）；200 才继续验分钟行情（一轮 2 次）。远端与 Key 合并到同一次请求，是因为 401 已经同时回答了两件事：网关在应答、Key 不对。分开请求会让“Key 填错”看起来像“服务挂了”，也会把匿名额度（500 次／24 小时，按出口 IP 计）和服务可用性混在一起。未配置 Key 时仍发匿名请求，此时 401／403 只记 `upstream_error`，不指控 Key。
+先带 Key 打日 K：401 直接判 Key 无效，不再请求分钟接口（一轮 1 次）；200 才继续验分钟行情（一轮 2 次）。远端与 Key 合并到同一次请求，是因为 401 已经同时回答了两件事：网关在应答、Key 不对。分开请求会让“Key 填错”看起来像“服务挂了”，也会把上游按出口 IP 计算的请求限流和服务可用性混在一起。未配置 Key 时仍发出不带 Key 的探测，此时 401／403 只记 `upstream_error`，不指控 Key。
 
 日 K 请求使用 `600519.SH`、day、不复权、最近 30 天、`limit=2`；历史分钟请求使用同一股票、1 分钟、不复权、最近 24 小时、`limit=1`。服务端实际限制为包含首尾的三个北京时间自然日，而非滚动 72 小时；24 小时最多覆盖两个自然日。`adjust_kind` 使用实测接受的小写 `none`；文档中的 `None` 会被实际接口以 HTTP 400 拒绝。参数固定，不查交易日历、不回溯补数据、不验证 OHLC 字段。
 
@@ -89,13 +89,13 @@ const result = await apiKey.configureAndTest(userInput)
 - 日 K 200、分钟非 200：`status=limited`；`apiKey=available`，`minutes` 记原因。403 `route_not_allowed` 是免费档不含该接口（官方套餐表：历史分钟从基础版起），不是 Key 失败；429／超时等只说明分钟权限暂时无法确认。
 - 日 K 200、分钟 401：结果自相矛盾，`status=failed`，提示重试。
 - 日 K 非 200／401（4xx、5xx、超时、网络错误）：`status=failed`，`apiKey` 记原因，`minutes=not_run`；不把服务故障归咎于 Key。
-- 未配置 Key：匿名远端检查；`status=partial`，`apiKey=auth_required`，`minutes=not_run`。
+- 未配置 Key：不带 Key 的远端检查；`status=partial`，`apiKey=auth_required`，`minutes=not_run`。
 
-2026-12-11 复测：日 K 匿名 200，带格式非法 Key 返回 401 `api_key_malformed`；历史分钟匿名或免费档返回 403 `route_not_allowed`（信封 `msg`），免费档的 `data.reason` 提示当前套餐无权访问。所以 Key 有效性看 401，套餐档位看 403 的 `route_not_allowed`，两者不能合并判定；日 K 成功（无论匿名还是带 Key）只证明接口可用，Key 是否被接受要看它带 Key 时的状态码。上游改过“日 K 带无效 Key 也返回数据”的行为，旧记录不再适用。
+2026-12-11 复测：不带 Key 的日 K 请求返回 200，带格式非法 Key 返回 401 `api_key_malformed`；不带 Key 或免费档访问历史分钟返回 403 `route_not_allowed`（信封 `msg`），免费档的 `data.reason` 提示当前套餐无权访问。所以 Key 有效性看 401，套餐档位看 403 的 `route_not_allowed`，两者不能合并判定；日 K 成功（无论是否携带 Key）只证明接口可用，Key 是否被接受要看它带 Key 时的状态码。上游改过“日 K 带无效 Key 也返回数据”的行为，旧记录不再适用。
 
-同一轮还观测到：出口 IP 的匿名额度用尽后，无 Key 或格式非法 Key 的请求会先收到 403 `temporarily_banned`（临时限制，带等待时长），与 Key 无关。判定必须先认 `msg` 再认状态码，把它归为限流；否则会把“IP 被限”误报成“Key 无效”。
+同一轮还观测到：出口 IP 的请求限流用尽后，无 Key 或格式非法 Key 的请求会先收到 403 `temporarily_banned`（临时限制，带等待时长），与 Key 无关。判定必须先认 `msg` 再认状态码，把它归为限流；否则会把“IP 被限”误报成“Key 无效”。
 
-每请求超时 8 秒，一轮最多两次顺序请求；无自动重试，响应体上限 128 KiB，禁止跟随重定向。目前没有找到公开且有契约的 FTShare health／专用凭据验证端点，本插件不宣称执行了独立 health API。
+每请求超时 8 秒，一轮最多两次顺序请求；无自动重试，响应体上限 128 KiB，禁止跟随重定向。目前没有找到公开且有契约的 FtShare health／专用凭据验证端点，本插件不宣称执行了独立 health API。
 
 官方参数与响应格式：[股票K线](https://ftai.chat/ftshare-gateway/doc/p/owq0364i)、[股票历史分钟行情](https://ftai.chat/ftshare-gateway/doc/p/z9lsvrvu)。新增探测必须核对官方契约并补测试。
 
@@ -113,7 +113,7 @@ const result = await apiKey.configureAndTest(userInput)
 
 浏览器使用类型化适配器，不读取完整明文 Key。`describe().maskedValue` 仅用于展示，例如 `••••••••a1b2`：固定八个掩码字符加生效 Key 的后四位；长度不超过四个字符时全部隐藏，未配置时省略该字段。输入框用其作占位提示，输入新 Key 后仍以密码形式显示，不把掩码当作表单值保存。清除、来源回退和外部变更后重新读取当前掩码。
 
-调用示例（内置 API Key 卡的适配器在 `src/features/api-key/client-api.ts`，随 feature 走；通用入口只提供传输与信封）：
+调用示例（内置 FtShare Key 卡的适配器在 `src/features/api-key/client-api.ts`，随 feature 走；通用入口只提供传输与信封）：
 
 ```ts
 import { callSettingsRpc, createSettingsTransport } from '@dsh-ft/dsh-fft-settings/client-api'
@@ -143,7 +143,7 @@ Connection 返回 `{ ok: true, value }` 或 `{ ok: false, error: { code, message
 
 不接受任意 URL、请求参数或方法名称。`resolve`、`createEnvironment`、`subscribe` 不对 RPC 暴露。HTTP 直接调用需要 Connection 的完整 envelope 与认证，优先使用适配器，不要对 URL 裸 POST 业务参数。
 
-设置页自带样式，支持只读来源、加载反馈、保存结果、远端服务／API Key 分项结果、手动读取与凭据事件刷新。“测试当前连接”不会使用输入框中的草稿。另一个页面完成测试后，可点击“重新读取状态”读取其结果；当前没有独立的验证完成推送事件。核心只声明 `--ftshare-text`、`--ftshare-muted`、`--ftshare-panel`、`--ftshare-border`、`--ftshare-control`、`--ftshare-input`、`--ftshare-link`、`--ftshare-error`、`--ftshare-accent`、`--ftshare-accent-ink`、`--ftshare-accent-on-surface`（声明在卡片根 `.ftshare-settings` 上，前八项取值来自宿主调色板 `--dsw-alias-*`，因此跟随 DSH 的黑夜／白天以及任何已注册的主题；后三项读下面说的品牌 token，并带同值 fallback）与 section 外壳样式；卡片自己的 CSS 随卡片组件渲染，见「新增一种设置」。
+设置页自带样式，支持只读来源、加载反馈、保存结果、远端服务／FtShare Key 分项结果、手动读取与凭据事件刷新。“测试当前连接”不会使用输入框中的草稿。另一个页面完成测试后，可点击“重新读取状态”读取其结果；当前没有独立的验证完成推送事件。核心只声明 `--ftshare-text`、`--ftshare-muted`、`--ftshare-panel`、`--ftshare-border`、`--ftshare-control`、`--ftshare-input`、`--ftshare-link`、`--ftshare-error`、`--ftshare-accent`、`--ftshare-accent-ink`、`--ftshare-accent-on-surface`（声明在卡片根 `.ftshare-settings` 上，前八项取值来自宿主调色板 `--dsw-alias-*`，因此跟随 DSH 的黑夜／白天以及任何已注册的主题；后三项读下面说的品牌 token，并带同值 fallback）与 section 外壳样式；卡片自己的 CSS 随卡片组件渲染，见「新增一种设置」。
 
 ### 品牌 token（`--ft-*`）
 
@@ -203,7 +203,7 @@ DSH 模式建议改为（`settings_bridge` 为 kline 待实现的私有 IPC 客�
 resolved = settings_bridge.call("resolveForPython", {})
 key = _valid_ftshare_key(resolved.get("value"))
 if not key:
-    raise RuntimeError("请先在 FTShare 设置中配置 API Key")
+    raise RuntimeError("请先在 FtShare 设置中配置 FtShare Key")
 return ft.market_api(timeout=timeout, headers={"FTSHARE_API_KEY": key})
 ```
 
@@ -274,7 +274,7 @@ pnpm typecheck
 pnpm test
 ```
 
-Node >=22.19。`test` 先构建，再运行 Node 测试：Cordis 服务生命周期、命名空间注册表的先校验后写入与撤销、存储来源与事件、远端／Key 独立验证、节假日空数据成功、业务错误与网络错误、响应限额、并发与旧结果隔离、RPC 白名单、页面状态模型、槽位声明与卡片注册、日志采集器的级别门槛／节流合并／脱敏／轮转／启动回填／导出体积封顶、配置 Schema 的原生 Schemastery 判定与「配置写错则不挂载」、接缝直挂（`createSettingsHost` + `modules.register`）、以及核心不含特性词汇与浏览器产物隔离的架构守护。默认全部使用模拟凭据／响应，不发真实 FTShare 请求，不读取用户真实 Key。发布前若需真实联调，应使用明确授权的 Key，记录已验证接口及时间，不输出 Key。
+Node >=22.19。`test` 先构建，再运行 Node 测试：Cordis 服务生命周期、命名空间注册表的先校验后写入与撤销、存储来源与事件、远端／Key 独立验证、节假日空数据成功、业务错误与网络错误、响应限额、并发与旧结果隔离、RPC 白名单、页面状态模型、槽位声明与卡片注册、日志采集器的级别门槛／节流合并／脱敏／轮转／启动回填／导出体积封顶、配置 Schema 的原生 Schemastery 判定与「配置写错则不挂载」、接缝直挂（`createSettingsHost` + `modules.register`）、以及核心不含特性词汇与浏览器产物隔离的架构守护。默认全部使用模拟凭据／响应，不发真实 FtShare 请求，不读取用户真实 Key。发布前若需真实联调，应使用明确授权的 Key，记录已验证接口及时间，不输出 Key。
 
 代码分层（`src/core/` 不得 import `src/features/`）：
 
@@ -288,7 +288,7 @@ Node >=22.19。`test` 先构建，再运行 Node 测试：Cordis 服务生命周
 
 ### 新增一种设置：写一个 feature，经公开缝注册
 
-其他插件**不改本包源码**即可登记一项设置：本包自己的 API Key 与运行日志就是 `src/features/api-key/`、`src/features/logs/` 这两个 feature，走与第三方完全相同的一条路。完整设计记录见[服务化扩展设计](docs/extension-service-design.md)与配套[架构/时序图](docs/extension-service-sequences.html)。
+其他插件**不改本包源码**即可登记一项设置：本包自己的 FtShare Key 与运行日志就是 `src/features/api-key/`、`src/features/logs/` 这两个 feature，走与第三方完全相同的一条路。完整设计记录见[服务化扩展设计](docs/extension-service-design.md)与配套[架构/时序图](docs/extension-service-sequences.html)。
 
 两条缝各管一半：行为跨包走 Cordis 服务，UI 位置跨包走槽位。
 
@@ -360,7 +360,7 @@ export function apply(ctx: Context): void {
 | 注册项 | 规则 |
 | --- | --- |
 | `id` | 必填、全局唯一；同 id 同 priority 在装载期抛错 |
-| `order` | 升序排列。省略的 `order` 按 DSH 0.2.0-rc.2 的 ui-slots 语义当作 0，内置 API Key 卡为 10、运行日志卡为 20 —— 要排在它们之后必须显式给更大的 `order` |
+| `order` | 升序排列。省略的 `order` 按 DSH 0.2.0-rc.2 的 ui-slots 语义当作 0，内置 FtShare Key 卡为 10、运行日志卡为 20 —— 要排在它们之后必须显式给更大的 `order` |
 | `label` | `string \| (() => string)`，section 内作分组标题用；缺省不显示 |
 | `priority` | **不对外公开**：它能静默顶掉别人的卡片；文档与示例只用 `id`/`order`/`label` |
 
@@ -373,7 +373,7 @@ const value = await callSettingsRpc<Value>(transport, 'kline', 'get')
 await callSettingsRpc(transport, 'kline', 'set', { key: 'kline setting 1', value })
 ```
 
-**卡片自带样式**：核心只提供 `--ftshare-*` 变量与 section 外壳样式，卡片自己的 CSS 由组件内的 `<style>` 随挂载／卸载增删（槽位注册选项没有放 CSS 的位置）。内置 API Key 卡与第三方卡片遵守同一条规则，不要把卡片 CSS 加回核心。
+**卡片自带样式**：核心只提供 `--ftshare-*` 变量与 section 外壳样式，卡片自己的 CSS 由组件内的 `<style>` 随挂载／卸载增删（槽位注册选项没有放 CSS 的位置）。内置 FtShare Key 卡与第三方卡片遵守同一条规则，不要把卡片 CSS 加回核心。
 
 其它约束：
 

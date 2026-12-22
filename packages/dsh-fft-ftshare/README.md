@@ -1,6 +1,6 @@
 # @dsh-ft/dsh-fft-ftshare
 
-FTShare 数据底座：bundle 内所有 FTShare 取数都经过它。
+FtShare 数据底座：bundle 内所有 FtShare 取数都经过它。
 
 - **一处凭据**：只走 `ctx.ftshareSettings.apiKey.resolve()`，本包不读任何凭据文件。
 - **一处出站**：唯一的 StreamableHTTP MCP 会话，打到 `ftai.chat/ftshare-gateway/mcp`。
@@ -25,7 +25,7 @@ dsh plugin add @dsh-ft/dsh-fft-ftshare
 |---|---|---|
 | 裸包名 `@dsh-ft/dsh-fft-ftshare` | **全局** | `provide('ftshareData')`，`inject: ['ftshareSettings']`。唯一出站、唯一四态。 |
 | `/tools` | preset | 接口表里带 `expose` 的条目 → `ftshare_*` 工具；外加长尾直调 `ftshare_call(interface, args)` 与失败现场查询 `ftshare_status()`（只读进程内账本，不联网）。 |
-| `/mask` | preset | 按 agent 掩掉 `dsh_kline` 的三个 FTShare wrapper 工具（`market_pulse` / `market_board_detail` / `security_intelligence`）。 |
+| `/mask` | preset | 按 agent 掩掉 `dsh_kline` 的三个 FtShare wrapper 工具（`market_pulse` / `market_board_detail` / `security_intelligence`）。 |
 | `/project` | preset | `tools/post-execute` 钩子：把保留的 kline 摘要式结果投影成模型可见文本，不输出裸计数。 |
 | `/route` · 助手 | 消费方自挂 | `registerFtshareRoute(ctx, data)`：注册精确路由 `/api/ftshare-data`，四态原样过桥。 |
 | `/client` · 助手 | 消费方自挂 | `createFtshareClient({ catalog, fetch })`：浏览器侧同名同形的实现 + 本地 `search()`。 |
@@ -76,7 +76,7 @@ ctx.provide('ftshareData', createFtshareClient({ catalog, fetch: window.fetch.bi
 ```bash
 pnpm build            # tsc，产物 lib/（git 安装只送达被跟踪文件，lib/ 必须入库）
 pnpm test             # build + 投影/归一/目录/掩码/跨平面五组断言
-pnpm catalog          # 匿名会话重新生成目录产物（联网）
+pnpm catalog          # 不带 Key 的会话重新生成目录产物（联网）
 pnpm catalog:check    # 重新生成并与盘上产物比对（联网；失败说明上游漂了）
 ```
 

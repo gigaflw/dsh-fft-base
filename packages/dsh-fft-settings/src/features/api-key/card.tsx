@@ -17,7 +17,7 @@ export interface ApiKeyCardContext extends FtshareSettingsShellContext {
 }
 
 /**
- * Contribute the built-in API Key card through the same slot a third-party
+ * Contribute the built-in FtShare Key card through the same slot a third-party
  * card uses. Nothing about it is privileged: same declaration, same options.
  * @param ctx - client context carrying the renderer's slots service.
  * @returns idempotent disposer for the card registration.
@@ -58,7 +58,7 @@ interface ChecklistState {
 const PENDING_CHECKS: readonly CheckItem[] = [
   { key: 'save', label: '本次保存', message: '', tone: 'skipped' },
   { key: 'remote', label: '远端服务', message: '', tone: 'skipped' },
-  { key: 'apiKey', label: 'API Key', message: '', tone: 'skipped' },
+  { key: 'apiKey', label: 'FtShare Key', message: '', tone: 'skipped' },
   { key: 'minutes', label: '付费接口', message: '', tone: 'skipped' },
 ]
 const FAIL_HOLD_MIN_MS = 900
@@ -92,7 +92,7 @@ function CheckGlyph({ tone }: { readonly tone: CheckDisplayTone }): ReactNode {
 }
 function ChecklistContent({ checklist }: { readonly checklist: ChecklistState }): ReactNode {
   const done = checklist.phase !== 'pending' && checklist.revealed >= checklist.checks.length
-  const title = checklist.phase === 'leaving' || done ? checklist.usable ? 'Key 已验证' : '验证未通过' : '正在验证 FTShare Key…'
+  const title = checklist.phase === 'leaving' || done ? checklist.usable ? 'Key 已验证' : '验证未通过' : '正在验证 FtShare Key…'
   return <>
     <div className="fts-check-head">
       {!done && <span className="fts-check-spinner" aria-hidden="true" />}
@@ -119,6 +119,7 @@ export function ApiKeyCard({ api, subscribeChanges, guide }: { readonly api: Api
   const [readyResultsOpen, setReadyResultsOpen] = useState(false)
   const [checklist, setChecklist] = useState<ChecklistState | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [keyHint, setKeyHint] = useState<'missing' | 'check-failed' | null>(null)
   const runId = useRef(0)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const formLayerRef = useRef<HTMLDivElement>(null)
@@ -139,6 +140,7 @@ export function ApiKeyCard({ api, subscribeChanges, guide }: { readonly api: Api
     if (ready && !status?.configured) setHighlight(true)
   }, [])
   useEffect(() => { if (status?.configured) setHighlight(false) }, [status?.configured])
+  useEffect(() => { if (status?.configured) setKeyHint(null) }, [status?.configured])
   const disabled = busy || !status?.writable
   const validation = status?.validation
   const { label, tone, failed, tested } = credentialView(status)
@@ -165,7 +167,30 @@ export function ApiKeyCard({ api, subscribeChanges, guide }: { readonly api: Api
   const dockMode: 'preview' | 'ready' = readyView || (checklist?.anchored === true && checklist.phase === 'leaving' && checklist.usable) ? 'ready' : 'preview'
   const dockWaiting = checklist?.anchored === true && checklist.phase !== 'leaving'
   const paidAvailable = checklist?.anchored === true ? checklist.paidAvailable : keyHasPaidAccess(status)
-  const guideContent = guide?.({ mode: dockMode, paidAvailable: dockMode === 'ready' ? paidAvailable : false })
+  const freeRunAvailable = dockMode === 'ready' || (status?.access?.freeRunAvailable ?? status !== undefined)
+  // Let transport failures reject: the guide distinguishes them from a
+  // definitive "Key required" answer instead of blaming a missing credential.
+  const canRunFree = async (): Promise<boolean> => {
+    const fresh = await api.describe()
+    return fresh.configured === true || fresh.access?.freeRunAvailable === true
+  }
+  const onKeyRequired = (): void => {
+    setHighlight(true)
+    setKeyHint('missing')
+    if (typeof document !== 'undefined') document.getElementById('ftshare-api-key')?.focus()
+  }
+  const onCheckFailed = (): void => {
+    setHighlight(false)
+    setKeyHint('check-failed')
+  }
+  const guideContent = guide?.({
+    mode: dockMode,
+    paidAvailable: dockMode === 'ready' ? paidAvailable : false,
+    freeRunAvailable,
+    canRunFree,
+    onKeyRequired,
+    onCheckFailed,
+  })
   const hasGuideContent = hasContent(guideContent)
   const showDock = hasGuideContent && (readyView || checklist?.anchored === true || (!checking && status !== undefined && !status.configured))
 
@@ -272,9 +297,9 @@ export function ApiKeyCard({ api, subscribeChanges, guide }: { readonly api: Api
   </>
   const resultsPanel = <div className="ftshare-card ftshare-test-panel" aria-live="polite">{resultsContent}</div>
   const credentialForm = <>
-    <label htmlFor="ftshare-api-key">FTShare API Key</label>
+    <label htmlFor="ftshare-api-key">FtShare Key</label>
     {status?.configured && <small>{status.writable ? '已保存' : '当前生效'}：{status.maskedValue ?? '••••••••'}{status.writable && '。将替换当前密钥。'}</small>}
-    <input id="ftshare-api-key" type="password" value={draft} placeholder={status?.configured ? status.writable ? '输入新 API Key' : '只读' : '请输入 API Key'} onChange={e => setDraft(e.target.value)} disabled={disabled} autoComplete="new-password" maxLength={512} />
+    <input id="ftshare-api-key" className={highlight && !status?.configured ? 'ftshare-key-highlight' : undefined} type="password" value={draft} placeholder={status?.configured ? status.writable ? '输入新的 FtShare Key' : '只读' : '请输入 FtShare Key'} onChange={e => { setDraft(e.target.value); setKeyHint(null); setHighlight(false) }} disabled={disabled} autoComplete="new-password" maxLength={512} />
     <div className="ftshare-actions">
       <button className="primary" type="button" onClick={() => void configure()} disabled={disabled || !draft.trim()}>保存并测试</button>
       <button type="button" onClick={() => void model.testConnection()} disabled={busy || !status}>测试当前连接</button>
@@ -306,11 +331,12 @@ export function ApiKeyCard({ api, subscribeChanges, guide }: { readonly api: Api
   const successSubtitle = hasGuideContent ? '选一个问题，点一下就会打开金融模式并填入输入框' : '回到对话界面，直接输入问题即可开始使用。'
   return <>
     <style>{API_KEY_CARD_CSS}</style>
-    <section className={`ftshare-settings${highlight && !status?.configured ? ' ftshare-key-highlight' : ''}`} aria-label="FTShare 设置" aria-busy={busy || checking}>
+    <section className="ftshare-settings" aria-label="FtShare 设置" aria-busy={busy || checking}>
     <header className="ftshare-section-head">
       <h2 className="ftshare-section-title">访问凭据</h2>
       <span className={`ftshare-section-state ftshare-state-${headerTone}`} role="status">{headerLabel}</span>
     </header>
+    {keyHint !== null && <p className="ftshare-key-hint" role="status">{keyHint === 'missing' ? '请先配置 FtShare Key。' : '暂时无法读取 FtShare Key 状态，请稍后重试。'}</p>}
     {status && !status.writable && <p>当前来源为只读，可测试连接；修改密钥请到对应来源操作。</p>}
     {anchoredActive ? <div className={`ftshare-card fts-anchor-card is-${surfaceLayer}`}>
       <div className="fts-stage" ref={surfaceRef} aria-live="polite">

@@ -32,7 +32,7 @@ export const FT_SERVICES_SECTION = 'ft:services'
 /** Section name of the financial-data discipline. */
 export const FT_DATA_POLICY_SECTION = 'ft:data-policy'
 
-/** Runtime-context name of the FTShare credential fact. */
+/** Runtime-context name of the FtShare credential fact. */
 export const FT_CREDENTIALS_CONTEXT = 'ft:credentials'
 
 /**
@@ -50,11 +50,11 @@ export const FT_CREDENTIALS_ORDER = 130
  * the FT preset actually mounts: a promise about a tool that is not installed
  * sends the model hunting for something that does not exist.
  */
-export const FT_SERVICES_TEXT = '行情、K线与指标用 dsh-kline 工具（代码先用 search_symbols 解析）；FTShare 数据用 ftshare_* 工具，可用接口查 ftshare_status；FTShare API Key 在设置页维护。'
+export const FT_SERVICES_TEXT = '行情、K线与指标用 dsh-kline 工具（代码先用 search_symbols 解析）；FtShare 数据用 ftshare_* 工具，可用接口查 ftshare_status；FtShare Key 在设置页维护。'
 
-export const FT_DATA_POLICY_TEXT = '金融数据优先取 FTShare，其次才用联网检索补充；引用必须给出处与时点；严格区分已披露事实、机构判断与待验证信息；不编造数字，也不构成投资建议。'
+export const FT_DATA_POLICY_TEXT = '金融数据优先取 FtShare，其次才用联网检索补充；引用必须给出处与时点；严格区分已披露事实、机构判断与待验证信息；不编造数字，也不构成投资建议。'
 
-export const FT_CREDENTIALS_MISSING_TEXT = 'FTShare 凭据未配置：行情可能退化为免费兜底源，覆盖有限，引用时必须标明来源；需要完整数据时引导用户在设置页填写 API Key。'
+export const FT_CREDENTIALS_MISSING_TEXT = 'FtShare Key 未配置：需要 FtShare 数据时，引导用户在设置页配置 FtShare Key，不要重试取数或编造数据。'
 
 /**
  * Resolve the host prompt registry.
@@ -77,23 +77,32 @@ function promptRegistry(ctx: Context): PromptRegistry {
 function installCredentialFact(ctx: Context): void {
   const apiKey = ctx.ftshareSettings.apiKey
   // `undefined` is "not known yet" and renders nothing: an unresolved fact must
-  // not tell the model the credential is missing.
-  let configured: boolean | undefined
+  // not tell the model the credential is missing. No saved Key is not the same
+  // as no data access: a legacy install or an active post-install window can
+  // still run shared calls, so only block when access explicitly says blocked.
+  let missing: boolean | undefined
   const refresh = (): void => {
-    void apiKey.describe().then(
-      (status) => { configured = status.configured },
+    void apiKey.describe({ readOnly: true }).then(
+      (status) => { missing = status.configured === false && status.access?.freeRunAvailable !== true },
       (error: unknown) => {
-        configured = undefined
+        missing = undefined
         ctx.logger.debug('dsh-fft-settings: credential status unavailable', error)
       },
     )
   }
   refresh()
   ctx.effect(() => apiKey.subscribe(refresh), 'dsh-fft-settings: credential fact refresh')
+  // The hidden window starts/expires without a credential change. Poll the
+  // host view cheaply so the model fact follows access availability too.
+  ctx.effect(() => {
+    const timer = setInterval(refresh, 15_000)
+    timer.unref?.()
+    return () => clearInterval(timer)
+  }, 'dsh-fft-settings: credential access fact refresh')
   ctx.effect(() => promptRegistry(ctx).context({
     name: FT_CREDENTIALS_CONTEXT,
     order: FT_CREDENTIALS_ORDER,
-    text: () => configured === false ? FT_CREDENTIALS_MISSING_TEXT : '',
+    text: () => missing === true ? FT_CREDENTIALS_MISSING_TEXT : '',
   }), 'dsh-fft-settings: ft:credentials')
 }
 

@@ -406,7 +406,7 @@ console.log('ftshareData.call: four-state normalization, positive empty evidence
   const statusTool = registered.find(definition => definition.name === 'ftshare_status')
   assert.ok(statusTool, '要有失败现场入口')
   const statusValue = await statusTool.execute({}, { signal: undefined })
-  assert.ok(statusValue.text.includes('FTShare 失败聚合'))
+  assert.ok(statusValue.text.includes('FtShare 失败聚合'))
   // Read the count from the shipped metadata: a literal here turns every catalog
   // refresh into an unrelated test failure.
   const shippedCount = JSON.parse(readFileSync(new URL('../catalog.meta.json', import.meta.url), 'utf8')).count

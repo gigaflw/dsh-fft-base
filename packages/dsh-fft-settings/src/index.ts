@@ -8,6 +8,8 @@ import { createLogsModule } from './features/logs/index.js'
 import type { HostFetch } from './core/rpc-core.js'
 import { createSettingsRoute } from './core/transport.js'
 import { installDefaultPresetOnce } from './default-preset.js'
+import { ensureInstallation } from './features/installation/index.js'
+import { KeyAccessController } from './features/key-access/controller.js'
 export * from './contract.js'
 export { defineSettingsModule } from './core/module-registry.js'
 export const name = '@dsh-ft/dsh-fft-settings'
@@ -29,6 +31,9 @@ export interface FtshareSettingsConfig { logs: LogsConfig }
 export const Config = z.object({ logs: logsConfigSchema })
 export { DEFAULT_LOGS_CONFIG }
 export type { LogsConfig }
+export { KeyAccessController, KEY_ACCESS_DIR_NAME, KEY_ACCESS_FILE_NAME } from './features/key-access/controller.js'
+export { KEY_ACCESS_WINDOW_MS, KEY_REQUIRED_CODE, KEY_REQUIRED_MESSAGE, KEY_REQUIRED_SETTINGS_HINT } from './features/key-access/contract.js'
+export type { KeyAccessHost, KeyAccessLedger, KeyAccessTurnRef, KeyAccessView } from './features/key-access/contract.js'
 declare module '@deepseek-ai/cordis' {
   interface Context { ftshareSettings: FtshareSettingsService }
 }
@@ -43,13 +48,23 @@ declare module '@deepseek-ai/cordis' {
  * happens in the body and every feature slice is always defined.
  */
 export function apply(ctx: Context, config?: FtshareSettingsConfig): void {
-  const { service, handler } = createSettingsHost()
-  ctx.provide('ftshareSettings', service)
   // 具名 logger：`ctx.logger()` 无参调用时 logger name = 插件名（cordis 既有语义），
   // 采集器据此把「是哪个包打的」自动带上。feature 不接受模块级单例。
   const logger = ctx.logger()
+  // Installation identity is adopted synchronously before any feature of this
+  // release writes local data. The paper plugin calls the same idempotent
+  // entry; whichever loads first establishes the manifest.
+  const installation = ensureInstallation()
+  const { service, handler } = createSettingsHost()
+  // The base is the sole creator/writer of installation state. Consumers only
+  // receive this narrow reporting handle after the manifest is already durable.
+  Object.defineProperty(service, 'installation', {
+    value: Object.freeze({ apiVersion: 1 as const, recordStore: (id: string, version: number) => installation.recordStore(id, version), storeVersion: (id: string) => installation.readStoreVersion(id) }),
+    enumerable: true,
+  })
+  ctx.provide('ftshareSettings', service)
   // Built-in namespaces take the same path a third-party module would take.
-  service.modules.register(createApiKeyModule(logger), ctx)
+  service.modules.register(createApiKeyModule(logger, new KeyAccessController({ installation })), ctx)
   service.modules.register(createLogsModule(resolveLogsConfig(config)), ctx)
   installDefaultPresetOnce(ctx)
   ctx.inject(['connection'], scoped => {

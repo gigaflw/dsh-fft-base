@@ -1,7 +1,7 @@
 {
   "name": "@dsh-ft/dsh-fft-settings",
   "version": "0.8.4",
-  "description": "FT 设置与凭据底座：FTShare API Key、设置页卡片、运行日志与品牌主题层，供 FT 系列插件共享。",
+  "description": "FT 设置与凭据底座：FtShare Key、设置页卡片、运行日志与品牌主题层，供 FT 系列插件共享。",
   "license": "MIT",
   "homepage": "https://github.com/gigaflw/dsh-fft-base/tree/dev/packages/dsh-fft-settings#readme",
   "repository": {

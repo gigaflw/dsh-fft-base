@@ -87,7 +87,7 @@ export interface FtshareTransportResult {
 /** 传输层：与传输实现无关的最小面，便于测试注入假实现。 */
 export interface FtshareTransport {
   /** 调一个上游工具；上游报错时抛异常（由调用方归一）。 */
-  call(tool: string, args: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<FtshareTransportResult>
+  call(tool: string, args: Record<string, unknown>, options?: { signal?: AbortSignal; credential?: { key?: string } }): Promise<FtshareTransportResult>
   /** 上游工具清单；上游不可达时抛异常。 */
   listTools(): Promise<readonly FtshareToolInfo[]>
 }
@@ -196,10 +196,12 @@ export function createFtshareTransport(options: FtshareTransportOptions): Ftshar
    * 开一个已握手的会话；调用方负责关闭。
    * @returns 已连接的 MCP 客户端。
    */
-  async function connect(): Promise<Client> {
+  async function connect(credential?: { key?: string }): Promise<Client> {
     if (options.clientFactory !== undefined) return options.clientFactory()
     const headers: Record<string, string> = {}
-    const apiKey = asText(await options.resolveApiKey())
+    // A gated call passes the exact credential whose fingerprint was authorized;
+    // it must never re-resolve to a different/anonymous identity mid-call.
+    const apiKey = credential !== undefined ? asText(credential.key) : asText(await options.resolveApiKey())
     // 未配置时不带该头：网关会以「未携带 API Key」拒绝，比伪造一个空 Key 更可诊断。
     if (apiKey !== undefined) headers[FTSHARE_API_KEY_HEADER] = apiKey
     const client = new Client({ name: clientName, version: clientVersion })
@@ -214,7 +216,7 @@ export function createFtshareTransport(options: FtshareTransportOptions): Ftshar
   return {
     async call(tool, args, callOptions) {
       if (callOptions?.signal?.aborted === true) throw new Error(`FTShare ${tool} 调用前已被取消`)
-      const client = await connect()
+      const client = await connect(callOptions?.credential)
       try {
         const signal = callSignal(callOptions?.signal, deadlineMs)
         const result = await client.callTool({ name: tool, arguments: args }, undefined, signal === undefined ? {} : { signal })

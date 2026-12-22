@@ -46,7 +46,7 @@ test('验证清单把保存、远端、Key 和付费能力分开着色；付费�
   }
   const valid = validationChecks(saved, passed)
   assert.deepEqual(valid.map(item => [item.label, item.tone]), [
-    ['本次保存', 'ok'], ['远端服务', 'ok'], ['API Key', 'ok'], ['付费接口', 'ok'],
+    ['本次保存', 'ok'], ['远端服务', 'ok'], ['FtShare Key', 'ok'], ['付费接口', 'ok'],
   ])
   assert.ok(validationChecks(undefined, passed).every(item => item.key !== 'save'), '历史结果没有本次保存时不虚报该行')
 

@@ -1,5 +1,5 @@
 /**
- * The API Key card's own styles, rendered by the card component's `<style>`.
+ * The FtShare Key card's own styles, rendered by the card component's `<style>`.
  *
  * A card owns everything past the section shell: the core declares the
  * `--ftshare-*` tokens and the section container, never card internals.
@@ -24,8 +24,9 @@ export const API_KEY_CARD_CSS = `
 .ftshare-settings .ftshare-result { display:grid; grid-template-columns:130px 1fr; gap:12px; padding:10px 0; border-top:0.5px solid var(--ftshare-border); }
 .ftshare-settings dd { margin:0; overflow-wrap:anywhere; }
 .ftshare-settings .ftshare-error { color:var(--ftshare-error); }
+.ftshare-settings .ftshare-key-hint { margin:6px 0 0; font-size:12px; line-height:1.5; font-weight:500; color:var(--ftshare-text); }
 
-.ftshare-settings.ftshare-key-highlight { border-radius:var(--dsw-radius-xl); box-shadow:0 0 0 1px var(--dsw-alias-state-warn-primary), 0 0 22px -8px var(--dsw-alias-state-warn-primary); animation:ftshare-key-glow 1.8s ease-in-out 2; }
+.ftshare-settings input.ftshare-key-highlight { box-shadow:0 0 0 1px var(--dsw-alias-state-warn-primary), 0 0 22px -8px var(--dsw-alias-state-warn-primary); animation:ftshare-key-glow 1.8s ease-in-out 2; }
 .ftshare-settings .ftshare-key-pill { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:28px; margin-left:auto; padding:4px 12px; border:0.5px solid var(--ftshare-border); border-radius:999px; overflow:hidden; background:transparent; color:var(--ftshare-muted); font-size:12px; font-weight:500; line-height:normal; text-decoration:none; transition:color .24s ease,border-color .24s ease,box-shadow .24s ease; }
 .ftshare-settings .ftshare-key-pill::before { content:''; position:absolute; inset:0; z-index:0; opacity:0; background:linear-gradient(120deg,#3b6bff 0%,#6a5cff 50%,#9a5cff 100%); transition:opacity .24s ease; }
 .ftshare-settings .ftshare-key-pill:hover,.ftshare-settings .ftshare-key-pill:focus-visible { color:#ffffff; border-color:transparent; box-shadow:0 2px 14px -4px rgba(88,92,255,.55); outline:none; }
@@ -106,27 +107,22 @@ export const API_KEY_CARD_CSS = `
 .ftshare-settings .fts-guide-dock.is-ready .fts-guide-preview-head { height:0; margin-bottom:0; opacity:0; }
 .ftshare-settings .fts-guide-preview-title { margin:0; font-size:13px; line-height:20px; font-weight:600; color:var(--ftshare-text); }
 .ftshare-settings .fts-list { display:flex; flex-direction:column; gap:8px; margin:0; }
-.ftshare-settings .fts-q { display:grid; grid-template-columns:minmax(0,1fr) 15px; align-items:center; column-gap:14px; width:100%; min-height:0; margin:0; padding:10px 12px 11px 14px; border:0.5px solid var(--ftshare-border); border-radius:var(--dsw-radius-md); background:transparent; color:var(--ftshare-text); font:inherit; text-align:left; cursor:default; transition:border-color .16s ease,background-color .16s ease; }
+.ftshare-settings .fts-q { display:grid; grid-template-columns:minmax(0,1fr) 15px; align-items:center; column-gap:14px; width:100%; min-height:0; margin:0; padding:10px 12px 11px 14px; border:0.5px solid var(--ftshare-border); border-radius:var(--dsw-radius-md); background:transparent; color:var(--ftshare-text); font:inherit; text-align:left; text-decoration:none; cursor:pointer; transition:border-color .16s ease,background-color .16s ease; }
 .ftshare-settings .fts-q-body { min-width:0; display:block; }
 .ftshare-settings .fts-q-head { display:flex; align-items:center; gap:6px; margin:0 0 3px; min-height:17px; }
 .ftshare-settings .fts-q-title { display:inline-block; margin:0; font-size:11.5px; line-height:17px; font-weight:600; letter-spacing:.04em; color:var(--ftshare-muted); }
 .ftshare-settings .fts-q-text { display:block; font-size:13px; line-height:1.62; color:var(--ftshare-text); }
-.ftshare-settings .fts-q-action { position:relative; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; color:var(--ftshare-muted); opacity:0; transform:translateX(-3px); transition:opacity .22s ease,transform .22s ease,color .16s ease; pointer-events:none; }
+.ftshare-settings .fts-q-action { position:relative; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; color:var(--ftshare-muted); opacity:1; transform:none; transition:color .16s ease,transform .16s ease; pointer-events:auto; }
 .ftshare-settings .fts-q-action svg { display:block; width:15px; height:15px; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q:nth-child(1) .fts-q-action { transition-delay:80ms; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q:nth-child(2) .fts-q-action { transition-delay:125ms; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q:nth-child(3) .fts-q-action { transition-delay:170ms; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q:nth-child(4) .fts-q-action { transition-delay:215ms; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q .fts-q-action { opacity:1; transform:none; pointer-events:auto; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q:not(.is-locked) { cursor:pointer; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q:not(.is-locked):hover { border-color:color-mix(in srgb,var(--ftshare-accent) 62%,var(--ftshare-border)); background:color-mix(in srgb,var(--ftshare-accent) 6%,transparent); }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q:not(.is-locked):hover .fts-q-action { color:var(--ftshare-accent-on-surface); transform:translateX(2px); transition-delay:0ms; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q:not(.is-locked):focus-visible { outline-offset:2px; }
-.ftshare-settings .fts-q.is-locked { cursor:default; }
-.ftshare-settings .fts-q.is-locked:hover { border-color:var(--ftshare-border); background:transparent; }
-.ftshare-settings .fts-q-action.is-lock { cursor:help; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q.is-locked .fts-q-action.is-lock::after { content:attr(data-tip); position:absolute; right:0; bottom:calc(100% + 8px); z-index:5; padding:5px 9px; border-radius:var(--dsw-radius-sm); background:var(--ftshare-text); color:var(--ftshare-panel); font-size:11.5px; line-height:1.5; font-weight:600; letter-spacing:0; white-space:nowrap; box-shadow:var(--dsw-elevation-prominent); opacity:0; visibility:hidden; transform:translateY(3px); transition:opacity .14s ease,transform .14s ease,visibility .14s; pointer-events:none; }
-.ftshare-settings .fts-guide-dock.is-ready .fts-q.is-locked .fts-q-action.is-lock:hover::after { opacity:1; visibility:visible; transform:none; }
+.ftshare-settings .fts-q-action svg.fts-q-ext { position:absolute; right:-4px; bottom:-4px; width:9px; height:9px; padding:1px; border-radius:999px; background:var(--ftshare-panel); color:var(--ftshare-muted); box-sizing:content-box; }
+.ftshare-settings .fts-q:hover, .ftshare-settings .fts-q:focus-visible { border-color:color-mix(in srgb,var(--ftshare-accent) 62%,var(--ftshare-border)); background:color-mix(in srgb,var(--ftshare-accent) 6%,transparent); }
+.ftshare-settings .fts-q:hover .fts-q-action, .ftshare-settings .fts-q:focus-visible .fts-q-action { color:var(--ftshare-accent-on-surface); transform:translateX(2px); }
+.ftshare-settings .fts-q:focus-visible { outline-offset:2px; }
+.ftshare-settings .fts-q.is-locked:hover, .ftshare-settings .fts-q.is-locked:focus-visible { border-color:var(--ftshare-border); background:transparent; }
+.ftshare-settings .fts-q.is-locked:hover .fts-q-action, .ftshare-settings .fts-q.is-locked:focus-visible .fts-q-action { color:var(--ftshare-muted); transform:none; }
+.ftshare-settings .fts-q-action.is-lock { cursor:pointer; }
+.ftshare-settings .fts-q.is-locked .fts-q-action.is-lock::after { content:attr(data-tip); position:absolute; right:0; bottom:calc(100% + 8px); z-index:5; padding:5px 9px; border-radius:var(--dsw-radius-sm); background:var(--ftshare-text); color:var(--ftshare-panel); font-size:11.5px; line-height:1.5; font-weight:600; letter-spacing:0; white-space:nowrap; box-shadow:var(--dsw-elevation-prominent); opacity:0; visibility:hidden; transform:translateY(3px); transition:opacity .14s ease,transform .14s ease,visibility .14s; pointer-events:none; }
+.ftshare-settings .fts-q.is-locked:hover .fts-q-action.is-lock::after, .ftshare-settings .fts-q.is-locked:focus-visible .fts-q-action.is-lock::after { opacity:1; visibility:visible; transform:none; }
 @keyframes fts-spin { to { transform:rotate(360deg); } }
 @keyframes fts-check-enter { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
 @keyframes fts-check-leave { from { opacity:1; transform:none; } to { opacity:0; transform:translateY(-4px); } }
@@ -146,10 +142,10 @@ export const API_KEY_CARD_CSS = `
   .ftshare-settings .fts-check-spinner,
   .ftshare-settings .fts-check-icon.is-pending { animation:none !important; border-top-color:var(--ftshare-accent); }
   .ftshare-settings .fts-check-icon.is-ok svg path { animation:none !important; stroke-dashoffset:0; }
-  .ftshare-settings .fts-guide-dock.is-ready .fts-q.is-locked .fts-q-action.is-lock::after { transition:none !important; }
+  .ftshare-settings .fts-q.is-locked .fts-q-action.is-lock::after { transition:none !important; }
 }
 @keyframes ftshare-key-glow { 0%,100% { box-shadow:0 0 0 1px var(--dsw-alias-state-warn-primary), 0 0 8px -8px var(--dsw-alias-state-warn-primary); } 50% { box-shadow:0 0 0 1px var(--dsw-alias-state-warn-primary), 0 0 22px -8px var(--dsw-alias-state-warn-primary); } }
-@media(prefers-reduced-motion:reduce) { .ftshare-settings.ftshare-key-highlight { animation:none; } .ftshare-settings .ftshare-key-swap > span { transition:opacity .01ms linear; transform:none !important; } .ftshare-settings .ftshare-key-idle { opacity:1; } .ftshare-settings .ftshare-key-hover { opacity:0; } .ftshare-settings .ftshare-key-pill:hover .ftshare-key-idle,.ftshare-settings .ftshare-key-pill:focus-visible .ftshare-key-idle { opacity:0; } .ftshare-settings .ftshare-key-pill:hover .ftshare-key-hover,.ftshare-settings .ftshare-key-pill:focus-visible .ftshare-key-hover { opacity:1; } .ftshare-settings .ftshare-key-arrow,.ftshare-settings .ftshare-key-pill { transition-duration:.01ms; } }
+@media(prefers-reduced-motion:reduce) { .ftshare-settings input.ftshare-key-highlight { animation:none; } .ftshare-settings .ftshare-key-swap > span { transition:opacity .01ms linear; transform:none !important; } .ftshare-settings .ftshare-key-idle { opacity:1; } .ftshare-settings .ftshare-key-hover { opacity:0; } .ftshare-settings .ftshare-key-pill:hover .ftshare-key-idle,.ftshare-settings .ftshare-key-pill:focus-visible .ftshare-key-idle { opacity:0; } .ftshare-settings .ftshare-key-pill:hover .ftshare-key-hover,.ftshare-settings .ftshare-key-pill:focus-visible .ftshare-key-hover { opacity:1; } .ftshare-settings .ftshare-key-arrow,.ftshare-settings .ftshare-key-pill { transition-duration:.01ms; } }
 
 @media(max-width:540px) { .ftshare-settings .ftshare-card { padding:16px; } .ftshare-settings .ftshare-result { grid-template-columns:1fr; gap:4px; } }
 `

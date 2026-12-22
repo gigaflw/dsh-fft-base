@@ -91,9 +91,23 @@ export interface FtshareSettingsNamespaces {}
  * while its namespace is registered, so consumers must read properties at call
  * time instead of caching them during their own apply.
  */
+/**
+ * Host-only lifecycle handle owned by the settings base. Other plugins wait for
+ * `ctx.ftshareSettings` and report durable local stores through this object;
+ * they never create or write the installation manifest themselves.
+ */
+export interface FtshareInstallationService {
+  readonly apiVersion: 1
+  /** Report a successfully persisted store; the base updates both manifest copies. */
+  recordStore(id: string, version: number): void
+  /** Recorded schema for a store, or undefined when it has never been registered. */
+  storeVersion(id: string): number | undefined
+}
 export type FtshareSettingsService =
   & {
     readonly apiVersion: typeof FTSHARE_SETTINGS_API_VERSION
     readonly modules: FtshareSettingsModuleRegistry
+    /** Present from the release that introduced versioned local data. */
+    readonly installation: FtshareInstallationService
   }
   & { readonly [N in keyof FtshareSettingsNamespaces & string]: FtshareSettingsNamespaces[N] }

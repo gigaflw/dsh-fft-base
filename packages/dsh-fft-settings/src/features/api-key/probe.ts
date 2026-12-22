@@ -2,7 +2,7 @@ import { FTSHARE_GATEWAY_UTM, type ProbeResult, type ValidationResult, type Vali
 import type { FeatureLogger } from './logging.js'
 
 /**
- * 探测基址：FTShare 网关现用域名（旧域已随 L11 下线）。
+ * 探测基址：FtShare 网关现用域名（旧域已随 L11 下线）。
  * 以 `/` 结尾，下面按相对路径拼 `api/v1/...` 与 `api/v2/...`。
  */
 const ORIGIN = 'https://ftai.chat/ftshare-gateway/'
@@ -42,9 +42,9 @@ const minuteParams = (now: number) => ({
  * 结构化且不会随中文文案变；文本正则只作旧接口的兜底。
  */
 export function classifyFailure(code: number, text: string, upstreamCode?: string): ProbeResult {
-  if (code === 400 || code === 422) return result('invalid_response', `检测请求参数被 FTShare 拒绝（错误码 ${code}），请更新插件；这不代表 Key 无效`)
+  if (code === 400 || code === 422) return result('invalid_response', `检测请求参数被 FtShare 拒绝（错误码 ${code}），请更新插件；这不代表 Key 无效`)
   if (code === 429) return result('rate_limited', '请求受限，请稍后重试')
-  if (code >= 500) return result('upstream_error', 'FTShare 服务暂时不可用')
+  if (code >= 500) return result('upstream_error', 'FtShare 服务暂时不可用')
   if (code === 401 || code === 403) {
     // 2026-12-11 实测：出口 IP 的匿名额度用尽后，连带格式非法 Key 的请求也会先收到
     // 这个码。它和 Key 无关，必须先于凭据/套餐判断，否则会误报「Key 无效」。
@@ -52,9 +52,9 @@ export function classifyFailure(code: number, text: string, upstreamCode?: strin
     if (upstreamCode === 'route_not_allowed' || /route_not_allowed/i.test(text)) return result('permission_limited', '当前套餐未开通该接口')
     if (/quota|额度|配额/i.test(text)) return result('quota_exceeded', '接口额度不足，无法完成 Key 验证')
     if (/permission|权限|订阅|套餐|upgrade|plan/i.test(text)) return result('permission_denied', '接口权限不足，无法完成 Key 验证')
-    if (/missing|required|未携带|缺少/i.test(text)) return result('auth_required', 'FTShare 未收到所需凭据')
+    if (/missing|required|未携带|缺少/i.test(text)) return result('auth_required', 'FtShare 未收到所需凭据')
     if (code === 403 && !/invalid|expired|malformed|无效|过期/i.test(text)) return result('permission_denied', '请求被拒绝，请检查 Key 或接口权限')
-    return result('auth_failed', 'API Key 未通过认证')
+    return result('auth_failed', 'FtShare Key 未通过认证')
   }
   return result('invalid_response', `检测接口返回未识别的错误（错误码 ${code}），未能完成检测`)
 }
@@ -111,7 +111,7 @@ async function probe(target: ProbeTarget, path: string, params: Record<string, s
   const finish = (observation: Observation): Observation => {
     const { status } = observation.result
     if (status !== 'available' && status !== 'not_run' && status !== 'permission_limited') {
-      logger?.warn('FTShare 探测未通过', {
+      logger?.warn('FtShare 探测未通过', {
         target, status, durationMs: Date.now() - started,
         ...(observation.httpStatus === undefined ? {} : { httpStatus: observation.httpStatus }),
         ...(observation.upstreamCode === undefined ? {} : { upstreamCode: observation.upstreamCode }),
@@ -153,7 +153,7 @@ async function probe(target: ProbeTarget, path: string, params: Record<string, s
     if (!Array.isArray(payload.data)) return finish({ result: result('invalid_response', '接口未返回 K 线数组'), reachable: false, serverUnavailable: false, httpStatus })
     // This checks service/authentication success, not market-data availability.
     // Empty holiday or post-close windows are successful responses too.
-    return finish({ result: result('available', target === 'apiKey' ? 'API Key 有效' : target === 'minutes' ? '付费接口可用' : '远端服务正常'), reachable: true, serverUnavailable: false, httpStatus })
+    return finish({ result: result('available', target === 'apiKey' ? 'FtShare Key 有效' : target === 'minutes' ? '付费接口可用' : '远端服务正常'), reachable: true, serverUnavailable: false, httpStatus })
   } catch {
     if (parent.aborted) return finish({ result: result('not_run', '测试已取消或凭据已变化'), reachable: false, serverUnavailable: false })
     if (timeout.aborted) return finish({ result: result('timeout', '连接超时，请稍后重试'), reachable: false, serverUnavailable: false })
@@ -183,8 +183,8 @@ export async function probeApiKey(key: string | undefined, signal: AbortSignal, 
   let minutes: ProbeResult
   let status: ValidationStatus
   if (!key) {
-    apiKey = result('auth_required', '未配置 API Key')
-    minutes = result('not_run', '未配置 API Key')
+    apiKey = result('auth_required', '未配置 FtShare Key')
+    minutes = result('not_run', '未配置 FtShare Key')
     status = remote.status === 'available' ? 'partial' : 'failed'
   } else if (basic.result.status === 'available') {
     apiKey = basic.result
@@ -208,6 +208,6 @@ export async function probeApiKey(key: string | undefined, signal: AbortSignal, 
     status = 'failed'
   }
   // 未通过时补一条稳定的汇总，便于日志导出后一眼看出三档结论（分项 warn 只有细节）。
-  if (status !== 'passed' && status !== 'partial') logger?.warn('FTShare 验证未完全通过', { result: status, remote: remote.status, apiKey: apiKey.status, minutes: minutes.status })
+  if (status !== 'passed' && status !== 'partial') logger?.warn('FtShare 验证未完全通过', { result: status, remote: remote.status, apiKey: apiKey.status, minutes: minutes.status })
   return { status, remote, apiKey, minutes, testedAt: new Date(now).toISOString() }
 }

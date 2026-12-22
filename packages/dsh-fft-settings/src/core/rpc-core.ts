@@ -35,7 +35,7 @@ export interface SettingsRpcTable {
 export type SettingsRpcHandler = RpcHandler & SettingsRpcTable
 const fail = (code: string, message: string): RpcResult<unknown> => ({ ok: false, error: { code, message, details: {} } })
 /** Names the service object and the route table reserve for themselves. */
-export const SETTINGS_RESERVED_NAMES = ['apiVersion', 'modules', 'constructor', 'prototype', '__proto__'] as const
+export const SETTINGS_RESERVED_NAMES = ['apiVersion', 'modules', 'installation', 'constructor', 'prototype', '__proto__'] as const
 export function assertSettingsName(name: string): void {
   if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(name) || (SETTINGS_RESERVED_NAMES as readonly string[]).includes(name)) throw new Error(`Invalid settings name: ${name}`)
 }
@@ -96,8 +96,8 @@ export function createSettingsRpcHandler(modules: readonly SettingsRpcModule[] =
  * @returns 面向用户的失败描述。
  */
 function describeSettingsFailure(endpoint: string, error: RpcResult<unknown>['error']): string {
-  if (error?.code === 'not_found') return `FTShare 设置接口 ${endpoint} 不存在：宿主插件还是升级前的版本，重启 DSH 后再试`
-  return `FTShare 设置操作失败（${error?.code ?? 'unknown'}）：${error?.message ?? '宿主未说明原因'}`
+  if (error?.code === 'not_found') return `FtShare 设置接口 ${endpoint} 不存在：宿主插件还是升级前的版本，重启 DSH 后再试`
+  return `FtShare 设置操作失败（${error?.code ?? 'unknown'}）：${error?.message ?? '宿主未说明原因'}`
 }
 export async function callSettingsRpc<T>(transport: ClientTransport, namespace: string, method: string, payload: unknown = {}): Promise<T> {
   const endpoint = `${namespace}/${method}`

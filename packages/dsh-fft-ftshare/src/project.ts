@@ -231,7 +231,7 @@ function renderItems(rows: Record<string, unknown>[], label: boolean): string[] 
 function sourceLine(source: unknown): string | undefined {
   const record = isRecord(source) ? source : undefined
   if (record === undefined) return undefined
-  const name = asText(record.name)
+  const name = asText(record.name) === 'FTShare' ? 'FtShare' : asText(record.name)
   const updated = asText(record.updated_at) ?? asText(record.updatedAt) ?? asText(record.fetchedAt)
   const status = asText(record.status)
   const parts = [name, updated ?? status].filter((part): part is string => part !== undefined)
@@ -409,6 +409,9 @@ export function projectContent(
  * @returns 文本。
  */
 export function renderCallResult(title: string, tool: string, result: FtshareCallResult): string {
+  // Local Key gate: one short actionable sentence, never dressed up as an
+  // upstream failure or padded with retry/fingerprint hints the model may chase.
+  if (result.notice?.code === 'FTSHARE_KEY_REQUIRED') return result.notice.message
   const header = [`${title}（${tool}）：${STATE_LABELS[result.state] ?? result.state}`]
   const notice = result.notice
   if (notice !== undefined) {
@@ -422,7 +425,7 @@ export function renderCallResult(title: string, tool: string, result: FtshareCal
   }
   if (result.state === 'empty') header.push('上游返回成功、没有权限限制标记，只是没有记录。')
   const body = result.state === 'available' ? renderItems(result.rows, false) : []
-  const foot = [sourceLine(result.source) ?? `数据源 FTShare · ${result.source.fetchedAt}`]
+  const foot = [sourceLine(result.source) ?? `数据源 FtShare · ${result.source.fetchedAt}`]
   return assemble(header, body, foot, body.length > 0 ? result.rows.length : undefined)
 }
 
