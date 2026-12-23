@@ -7,6 +7,19 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.12] - 2026-12-23
+
+取数被 FtShare Key 门禁拦截时，模型工具结果与缺失 Key 引导直接给出官方获取链接和设置粘贴路径，让用户先拿 Key、再进设置完成配置；点击示例被拦仍直接打开设置，不增加模型回合。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-settings` 0.8.6
+- `@dsh-ft/dsh-fft-ftshare` 0.4.12
+
+### Changed
+
+- 聊天取数被 Key 门禁拦截时直接给出官方获取链接与设置粘贴路径
+
 ## [1.5.11] - 2026-12-22
 
 新增本地 FtShare Key 访问策略、安装身份与版本化迁移底座：新安装未配置 Key 时，从首次成功共享取数起提供隐藏的 15 分钟访问窗口；老安装保留原有使用；到期后的共享取数在本地返回固定配置引导。设置页与引导区分缺 Key、本地读取失败和可用状态，付费权限确认按 Key 指纹持久化。
@@ -423,3 +436,4 @@ FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端
 [1.5.9]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.8...v1.5.9
 [1.5.10]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.9...v1.5.10
 [1.5.11]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.10...v1.5.11
+[1.5.12]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.11...v1.5.12
