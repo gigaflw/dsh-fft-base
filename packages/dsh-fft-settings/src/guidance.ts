@@ -15,6 +15,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { FTSHARE_API_KEY_APPLY_URL } from './features/api-key/contract.js'
 
 /**
  * The prompt-registry calls this module makes, declared structurally: the host
@@ -54,7 +55,7 @@ export const FT_SERVICES_TEXT = '行情、K线与指标用 dsh-kline 工具（�
 
 export const FT_DATA_POLICY_TEXT = '金融数据优先取 FtShare，其次才用联网检索补充；引用必须给出处与时点；严格区分已披露事实、机构判断与待验证信息；不编造数字，也不构成投资建议。'
 
-export const FT_CREDENTIALS_MISSING_TEXT = 'FtShare Key 未配置：需要 FtShare 数据时，引导用户在设置页配置 FtShare Key，不要重试取数或编造数据。'
+export const FT_CREDENTIALS_MISSING_TEXT = `FtShare Key 未配置且需要配置后才能取数时：直接给用户可点击的 [获取 FtShare Key](${FTSHARE_API_KEY_APPLY_URL})，并告知拿到 Key 后到 DSH「设置 → 金融终端」粘贴并保存；不要重试取数、编造数据或提供其他申请地址。`
 
 /**
  * Resolve the host prompt registry.

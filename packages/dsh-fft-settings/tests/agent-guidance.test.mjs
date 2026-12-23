@@ -10,6 +10,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import * as agentEntry from '../lib/agent.js'
+import { FTSHARE_API_KEY_APPLY_URL } from '../lib/features/api-key/contract.js'
 import {
   FT_CREDENTIALS_CONTEXT,
   FT_CREDENTIALS_MISSING_TEXT,
@@ -145,6 +146,9 @@ test('renders the credential fact only once the key is known to be missing', asy
   notify()
   await Promise.resolve()
   assert.equal(fact.text(), FT_CREDENTIALS_MISSING_TEXT, 'a missing key must render its guidance')
+  assert.ok(FT_CREDENTIALS_MISSING_TEXT.includes(`[获取 FtShare Key](${FTSHARE_API_KEY_APPLY_URL})`), 'guidance must give the deterministic official apply link')
+  assert.ok(FT_CREDENTIALS_MISSING_TEXT.includes('DSH「设置 → 金融终端」粘贴并保存'), 'guidance must state the paste destination')
+  assert.ok(FT_CREDENTIALS_MISSING_TEXT.includes('不要重试取数、编造数据或提供其他申请地址'))
 
   // No saved Key does not mean no access: legacy and an active post-install
   // window may run shared calls, so the model must not be told to stop.

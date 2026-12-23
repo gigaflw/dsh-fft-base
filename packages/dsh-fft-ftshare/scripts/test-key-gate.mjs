@@ -5,8 +5,10 @@
  */
 import assert from 'node:assert/strict'
 import {
+  FTSHARE_KEY_APPLY_URL,
   FTSHARE_KEY_REQUIRED_CODE,
   FTSHARE_KEY_REQUIRED_MESSAGE,
+  FTSHARE_KEY_REQUIRED_REPLY,
   createFtshareDataService,
 } from '../lib/index.js'
 import { renderCallResult } from '../lib/project.js'
@@ -42,7 +44,11 @@ function harness(authorization, answer) {
   assert.equal(seen.transport.length, 0, 'denied calls must not touch the gateway')
   assert.deepEqual(seen.authorize, [{ turn: { sessionId: 's', turn: 7 } }])
   assert.equal(seen.outcomes.length, 0)
-  assert.equal(renderCallResult('利润表', 'ft_v1_finance_income', result), FTSHARE_KEY_REQUIRED_MESSAGE)
+  assert.equal(renderCallResult('利润表', 'ft_v1_finance_income', result), FTSHARE_KEY_REQUIRED_REPLY)
+  assert.ok(FTSHARE_KEY_REQUIRED_REPLY.startsWith(`${FTSHARE_KEY_REQUIRED_MESSAGE}\n\n`))
+  assert.ok(FTSHARE_KEY_REQUIRED_REPLY.includes(`[获取 FtShare Key](${FTSHARE_KEY_APPLY_URL})`), 'model guidance carries the deterministic official markdown link')
+  assert.ok(FTSHARE_KEY_REQUIRED_REPLY.includes('DSH「设置 → 金融终端」粘贴并保存'), 'model guidance states the paste destination')
+  assert.equal(FTSHARE_KEY_APPLY_URL, 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh')
 }
 
 {
@@ -124,7 +130,7 @@ function harness(authorization, answer) {
   const signal = new AbortController().signal
   const denied = await tool.execute({ stock_code: '600519' }, { agent: { id: 'agent-session' }, signal })
   assert.equal(denied.state, 'denied')
-  assert.equal(denied.text, FTSHARE_KEY_REQUIRED_MESSAGE)
+  assert.equal(denied.text, FTSHARE_KEY_REQUIRED_REPLY)
   assert.deepEqual(seen.at(-1).options.turn, { sessionId: 'session', turn: 42 })
   await tool.execute({ stock_code: '600519' }, { signal })
   assert.equal(seen.at(-1).options.turn, undefined)
@@ -171,6 +177,10 @@ function harness(authorization, answer) {
   assert.equal(denied.notice.code, 'FTSHARE_CREDENTIAL_UNAVAILABLE')
   assert.match(denied.notice.message, /暂时无法读取 FtShare Key/)
   assert.equal(seen.transport, 0)
+  const renderedUnavailable = renderCallResult('利润表', 'ft_v1_finance_income', denied)
+  assert.ok(renderedUnavailable.includes(denied.notice.message))
+  assert.ok(renderedUnavailable.includes('该失败可重试'))
+  assert.ok(!renderedUnavailable.includes(FTSHARE_KEY_APPLY_URL), 'local read failure must offer retry, never the application link')
 }
 
 {

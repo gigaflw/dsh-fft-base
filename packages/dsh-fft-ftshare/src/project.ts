@@ -32,7 +32,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 
-import type { FtshareCallResult } from './contract.js'
+import { FTSHARE_KEY_REQUIRED_REPLY, type FtshareCallResult } from './contract.js'
 import { asText, isRecord } from './errors.js'
 import { rowsOf } from './rows.js'
 
@@ -409,9 +409,11 @@ export function projectContent(
  * @returns 文本。
  */
 export function renderCallResult(title: string, tool: string, result: FtshareCallResult): string {
-  // Local Key gate: one short actionable sentence, never dressed up as an
-  // upstream failure or padded with retry/fingerprint hints the model may chase.
-  if (result.notice?.code === 'FTSHARE_KEY_REQUIRED') return result.notice.message
+  // Local Key gate: deterministic guidance with the official application link
+  // and paste destination. The structured notice itself stays the short message
+  // consumed by status mapping and tests; only this model/tool projection is
+  // enriched. Never dress a Key denial up as an upstream failure.
+  if (result.notice?.code === 'FTSHARE_KEY_REQUIRED') return FTSHARE_KEY_REQUIRED_REPLY
   const header = [`${title}（${tool}）：${STATE_LABELS[result.state] ?? result.state}`]
   const notice = result.notice
   if (notice !== undefined) {

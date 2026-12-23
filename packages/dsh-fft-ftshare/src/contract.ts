@@ -125,6 +125,14 @@ export interface FtshareTurnRef {
 /** Local denial when no saved FtShare Key and no temporary access is available. */
 export const FTSHARE_KEY_REQUIRED_CODE = 'FTSHARE_KEY_REQUIRED' as const
 export const FTSHARE_KEY_REQUIRED_MESSAGE = '需要 FtShare Key，请在设置页配置后继续。' as const
+/** Official Key application page; keep identical to settings' apply constant. */
+export const FTSHARE_KEY_APPLY_URL = 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh' as const
+/**
+ * Model-facing text for a local Key denial. The structured notice keeps the
+ * short message above; tool rendering adds the deterministic official entry and
+ * the exact paste destination so a blocked chat turn can act immediately.
+ */
+export const FTSHARE_KEY_REQUIRED_REPLY = `${FTSHARE_KEY_REQUIRED_MESSAGE}\n\n[获取 FtShare Key](${FTSHARE_KEY_APPLY_URL})\n\n拿到 Key 后，打开 DSH「设置 → 金融终端」粘贴并保存，再重新提问。` as const
 export const FTSHARE_CREDENTIAL_UNAVAILABLE_CODE = 'FTSHARE_CREDENTIAL_UNAVAILABLE' as const
 export const FTSHARE_CREDENTIAL_UNAVAILABLE_MESSAGE = '暂时无法读取 FtShare Key，请稍后重试。' as const
 
