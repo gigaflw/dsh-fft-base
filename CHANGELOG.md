@@ -7,6 +7,18 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.13] - 2026-12-24
+
+设置页的金融卡片可以在打开金融对话后关闭设置面板；旧版设置分区外壳不传关闭回调时仍保持原有行为。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-settings` 0.8.7
+
+### Changed
+
+- 在设置页选择金融示例后自动关闭设置面板
+
 ## [1.5.12] - 2026-12-23
 
 取数被 FtShare Key 门禁拦截时，模型工具结果与缺失 Key 引导直接给出官方获取链接和设置粘贴路径，让用户先拿 Key、再进设置完成配置；点击示例被拦仍直接打开设置，不增加模型回合。
@@ -437,3 +449,4 @@ FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端
 [1.5.10]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.9...v1.5.10
 [1.5.11]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.10...v1.5.11
 [1.5.12]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.11...v1.5.12
+[1.5.13]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.12...v1.5.13
