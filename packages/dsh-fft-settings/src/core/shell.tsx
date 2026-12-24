@@ -68,6 +68,8 @@ export type FtshareKeyGuideRenderer = (state: FtshareKeyGuideState) => ReactNode
 export interface FtshareSettingsCardOwnerProps {
   /** Product-owned dock content; absent when no contribution is registered. */
   readonly keyGuide?: FtshareKeyGuideRenderer
+  /** Close the settings panel after a card opens a conversation. Optional for older section shells. */
+  readonly close?: () => void
 }
 /**
  * The slice of the renderer-owned slots service this seam uses.
@@ -105,7 +107,7 @@ export function FtshareSettingsSection({ renderSlot, close }: FtshareSettingsSec
   const keyGuide: FtshareKeyGuideRenderer = state => renderSlot(FTSHARE_SETTINGS_KEY_READY_SLOT, { ...state, close })
   return <>
     <style>{SETTINGS_CSS}</style>
-    {renderSlot(FTSHARE_SETTINGS_CARD_SLOT, { keyGuide })}
+    {renderSlot(FTSHARE_SETTINGS_CARD_SLOT, { keyGuide, close })}
   </>
 }
 

@@ -135,6 +135,32 @@ test('a product contributes one dock renderer whose state and host close action 
   assert.deepEqual(slots.core.entriesOfSlot(FTSHARE_SETTINGS_KEY_READY_SLOT), [])
 })
 
+test('card slot contributions receive the host close action through owner props', () => {
+  const slots = createSlots()
+  declareSettingsShell(slots)
+  const ctx = createContext(slots)
+  const disposeSection = registerSettingsSection(ctx)
+  const disposeCard = registerApiKeyCard(ctx)
+  const closeSettings = () => {}
+  const received = []
+  const disposeProbe = slots.register({ name: FTSHARE_SETTINGS_CARD_SLOT, id: 'probe', order: 50 }, props => {
+    received.push(props)
+    return 'probe-card'
+  })
+
+  const section = slots.core.entriesOfSlot('settings.section')[0]
+  const tree = section.component({ renderSlot: slots.renderSlot, close: closeSettings })
+  const [, cards] = tree.props.children
+  assert.equal(cards.length, 2)
+  assert.deepEqual(received, [{ keyGuide: cards[0].props.guide, close: closeSettings }])
+  assert.equal(received[0].close, closeSettings)
+  assert.equal(typeof received[0].keyGuide, 'function')
+
+  disposeProbe()
+  disposeCard()
+  disposeSection()
+})
+
 test('a card that registers before the section waits for the declaration and then renders', async () => {
   const slots = createSlots()
   declareSettingsShell(slots)
