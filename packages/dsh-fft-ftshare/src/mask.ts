@@ -56,7 +56,7 @@ export const MASKED_KLINE_TOOLS: readonly string[] = [
 /** 一个 agent 的最小面：只用到它的 `tools` 与 `effect`。 */
 interface MaskedAgentTools {
   /** 该 agent 当前可见的工具（既有限制已应用）。 */
-  schemas(scope?: unknown): readonly { name: string }[]
+  getAll(scope?: unknown): readonly { name: string }[]
   /** 追加一条限制；名字必须是该 scope 可限制的继承工具，否则抛。 */
   restrict(filter: { deny: readonly string[] }): () => void
 }
@@ -119,7 +119,7 @@ export function apply(ctx: Context): void {
    */
   const applyMask = (agent: MaskedAgent): void => {
     try {
-      const deny = maskPlan(agent.ctx.tools.schemas(agent).map(tool => tool.name))
+      const deny = maskPlan(agent.ctx.tools.getAll(agent).map(tool => tool.name))
       if (deny.length === 0) return
       agent.ctx.tools.restrict({ deny })
       logger.info('ftshare.kline_tools_masked', { tools: deny.join(',') })

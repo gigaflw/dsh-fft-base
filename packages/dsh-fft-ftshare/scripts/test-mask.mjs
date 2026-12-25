@@ -47,29 +47,33 @@ function fakeAgent(visible, options = {}) {
   const restrictCalls = []
   const cleanups = []
   const names = new Set(visible)
+  const agent = {
+    ctx: {
+      tools: {
+        getAll: (scope) => {
+          assert.equal(scope, agent, '必须按该 agent 的可见面取工具')
+          return [...names].map(name => ({ name }))
+        },
+        restrict: ({ deny }) => {
+          if (options.fail === true) throw new Error('unknown global tool "x"')
+          restrictCalls.push([...deny])
+          // 掩掉的工具从可见集消失——正是「交集即去重」成立的原因。
+          for (const name of deny) names.delete(name)
+          return () => {}
+        },
+      },
+      effect: (register) => {
+        const cleanup = register()
+        if (typeof cleanup === 'function') cleanups.push(cleanup)
+        return () => {}
+      },
+    },
+  }
   return {
     restrictCalls,
     names,
     cleanups,
-    agent: {
-      ctx: {
-        tools: {
-          schemas: () => [...names].map(name => ({ name })),
-          restrict: ({ deny }) => {
-            if (options.fail === true) throw new Error('unknown global tool "x"')
-            restrictCalls.push([...deny])
-            // 掩掉的工具从可见集消失——正是「交集即去重」成立的原因。
-            for (const name of deny) names.delete(name)
-            return () => {}
-          },
-        },
-        effect: (register) => {
-          const cleanup = register()
-          if (typeof cleanup === 'function') cleanups.push(cleanup)
-          return () => {}
-        },
-      },
-    },
+    agent,
   }
 }
 
