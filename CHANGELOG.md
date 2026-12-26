@@ -7,6 +7,23 @@
 每个版本段在 `### Packages` 里列出本次实际发布的包版本。CI 只发布版本号尚未出现在
 registry 上的包，因此「没改的包不出现在本段」等价于「它没有新版本」。
 
+## [1.5.14] - 2026-12-26
+
+FtShare Key 全量准入落地：全新安装与存量安装使用同一门禁，未配置 Key 时共享取数在本机直接拦截并返回固定的申请引导，不再提供匿名试用窗口、轮次租约或旧安装豁免。同时修复新版 DSH 下 FTShare 工具掩码失效。`@dsh-ft/dsh-fft-settings` 与 `@dsh-ft/dsh-fft-ftshare` 各自升补丁版本。
+
+### Packages
+
+- `@dsh-ft/dsh-fft-settings` 0.8.8
+- `@dsh-ft/dsh-fft-ftshare` 0.4.13
+
+### Changed
+
+- 所有安装未配置 FtShare Key 时不再放行取数
+
+### Fixed
+
+- 修复新版 DSH 下 FTShare 工具掩码失效
+
 ## [1.5.13] - 2026-12-24
 
 设置页的金融卡片可以在打开金融对话后关闭设置面板；旧版设置分区外壳不传关闭回调时仍保持原有行为。
@@ -450,3 +467,4 @@ FTShare 网关迁到新域名：设置页的 Key 探测与 `ftshare` 的 MCP 端
 [1.5.11]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.10...v1.5.11
 [1.5.12]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.11...v1.5.12
 [1.5.13]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.12...v1.5.13
+[1.5.14]: https://github.com/gigaflw/dsh-fft-base/compare/v1.5.13...v1.5.14
