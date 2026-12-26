@@ -48,9 +48,9 @@ export interface FtshareKeyGuideState {
   readonly mode: 'preview' | 'ready'
   /** Whether validation positively confirmed the paid interface is usable. */
   readonly paidAvailable: boolean
-  /** Whether the free-tier questions may launch now. Never carries timing. */
+  /** Whether the free-tier questions may launch now: a saved FtShare Key exists. */
   readonly freeRunAvailable?: boolean
-  /** Fresh host check used at click time so a hidden window cannot go stale. */
+  /** Fresh host check used at click time so a Key cleared mid-session cannot go stale. */
   readonly canRunFree?: () => Promise<boolean>
   /** Called when a free question was clicked but now requires a Key. */
   readonly onKeyRequired?: () => void

@@ -32,8 +32,8 @@ export const Config = z.object({ logs: logsConfigSchema })
 export { DEFAULT_LOGS_CONFIG }
 export type { LogsConfig }
 export { KeyAccessController, KEY_ACCESS_DIR_NAME, KEY_ACCESS_FILE_NAME } from './features/key-access/controller.js'
-export { KEY_ACCESS_WINDOW_MS, KEY_REQUIRED_CODE, KEY_REQUIRED_MESSAGE, KEY_REQUIRED_SETTINGS_HINT } from './features/key-access/contract.js'
-export type { KeyAccessHost, KeyAccessLedger, KeyAccessTurnRef, KeyAccessView } from './features/key-access/contract.js'
+export { KEY_REQUIRED_CODE, KEY_REQUIRED_MESSAGE, KEY_REQUIRED_SETTINGS_HINT } from './features/key-access/contract.js'
+export type { KeyAccessHost, KeyAccessLedger, KeyAccessView } from './features/key-access/contract.js'
 declare module '@deepseek-ai/cordis' {
   interface Context { ftshareSettings: FtshareSettingsService }
 }

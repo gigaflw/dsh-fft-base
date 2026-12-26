@@ -30,16 +30,6 @@ export function createApiKeyModule(logger?: FeatureLogger, access: KeyAccessCont
         clear: () => ctx.credentials.unset(ref),
       }, undefined, logger, access)
       for (const event of FTSHARE_CREDENTIAL_EVENTS) ctx.on(event, changed => { if (changed === ref) owner.invalidate() })
-      // Turn boundaries are observed from committed session events; the lease
-      // itself stays in memory and disappears with this process.
-      const bus = ctx as unknown as { on(name: string, listener: (...args: any[]) => void): () => void }
-      bus.on('session/event', (session: { id?: unknown } | undefined, event: { type?: unknown; data?: unknown } | undefined) => {
-        if (typeof session?.id !== 'string' || typeof event?.type !== 'string') return
-        access.observeSessionEvent(session.id, { type: event.type, data: event.data })
-      })
-      bus.on('session/disposed', (session: { id?: unknown } | undefined) => {
-        if (typeof session?.id === 'string') access.observeSessionEvent(session.id, { type: 'session/disposed' })
-      })
       ctx.effect(() => () => owner.dispose(), 'ftshare-settings: API key lifecycle')
       return { service: owner.api, rpcMethods: createApiKeyRpcMethods(owner.api) }
     },

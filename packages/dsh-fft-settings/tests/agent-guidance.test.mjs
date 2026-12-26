@@ -124,11 +124,10 @@ test('never states the identity as a section, so the preset renders it once', as
 
 test('renders the credential fact only once the key is known to be missing', async t => {
   let configured = true
-  let freeRunAvailable = false
   let notify = () => {}
   const { prompt } = await boot(t, {
     apiKey: {
-      async describe() { return { configured, access: { freeRunAvailable, paidConfirmed: false } } },
+      async describe() { return { configured, access: { freeRunAvailable: configured, paidConfirmed: false } } },
       subscribe(listener) { notify = listener; return () => { notify = () => {} } },
     },
   })
@@ -150,19 +149,8 @@ test('renders the credential fact only once the key is known to be missing', asy
   assert.ok(FT_CREDENTIALS_MISSING_TEXT.includes('DSH「设置 → 金融终端」粘贴并保存'), 'guidance must state the paste destination')
   assert.ok(FT_CREDENTIALS_MISSING_TEXT.includes('不要重试取数、编造数据或提供其他申请地址'))
 
-  // No saved Key does not mean no access: legacy and an active post-install
-  // window may run shared calls, so the model must not be told to stop.
-  configured = false
-  freeRunAvailable = true
-  notify()
-  await Promise.resolve()
-  assert.equal(fact.text(), '', 'runnable no-Key access must not emit the blocking missing-Key fact')
-
-  freeRunAvailable = false
-  notify()
-  await Promise.resolve()
-  assert.equal(fact.text(), FT_CREDENTIALS_MISSING_TEXT, 'expired access without a Key restores guidance')
-
+  // Every installation without a saved Key is blocked from its first shared
+  // call, so the model learns about the missing Key as soon as the fact resolves.
   configured = true
   notify()
   await Promise.resolve()

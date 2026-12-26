@@ -1,7 +1,7 @@
 /**
- * Local Key gate at the shared data exit: denial never reaches the transport,
- * successful outcomes are reported so the settings host can start its hidden
- * window, and the model sees one short fixed sentence.
+ * Local Key gate at the shared data exit: every anonymous call is denied
+ * without touching the transport; a saved Key is authorized and its outcomes
+ * are reported so the settings host can maintain paid-entitlement proof.
  */
 import assert from 'node:assert/strict'
 import {
@@ -18,7 +18,6 @@ function harness(authorization, answer) {
   const gate = {
     async authorize(input) { seen.authorize.push(input); return authorization },
     async recordOutcome(outcome) { seen.outcomes.push(outcome) },
-    turnForAgent() { return undefined },
   }
   const transport = {
     async call(tool, args, options) {
@@ -34,7 +33,7 @@ function harness(authorization, answer) {
 
 {
   const { service, seen } = harness({ allowed: false, keyed: false }, { ok: true, data: [{ value: 'must not be reached' }] })
-  const result = await service.call('ft_v1_finance_income', { stock_code: '600519' }, { turn: { sessionId: 's', turn: 7 } })
+  const result = await service.call('ft_v1_finance_income', { stock_code: '600519' })
   assert.equal(result.ok, false)
   assert.equal(result.state, 'denied')
   assert.equal(result.notice.code, FTSHARE_KEY_REQUIRED_CODE)
@@ -42,7 +41,7 @@ function harness(authorization, answer) {
   assert.equal(result.notice.upstream, undefined)
   assert.equal(result.rows.length, 0)
   assert.equal(seen.transport.length, 0, 'denied calls must not touch the gateway')
-  assert.deepEqual(seen.authorize, [{ turn: { sessionId: 's', turn: 7 } }])
+  assert.deepEqual(seen.authorize, [undefined], 'gate authorization carries no turn identity or credential')
   assert.equal(seen.outcomes.length, 0)
   assert.equal(renderCallResult('利润表', 'ft_v1_finance_income', result), FTSHARE_KEY_REQUIRED_REPLY)
   assert.ok(FTSHARE_KEY_REQUIRED_REPLY.startsWith(`${FTSHARE_KEY_REQUIRED_MESSAGE}\n\n`))
@@ -53,56 +52,57 @@ function harness(authorization, answer) {
 
 {
   const payload = { ok: true, data: [{ value: 'row' }] }
-  const { service, seen } = harness({ allowed: true, keyed: false, protectedTurn: true }, payload)
-  const turn = { sessionId: 's', turn: 8 }
-  const result = await service.call('ft_v1_finance_income', { stock_code: '600519' }, { turn })
+  const answer = { allowed: true, keyed: true, keyFingerprint: 'fp-row', credential: { key: 'secret-key' } }
+  const { service, seen } = harness(answer, payload)
+  const result = await service.call('ft_v1_finance_income', { stock_code: '600519' }, { signal: new AbortController().signal })
   assert.equal(result.ok, true)
   assert.equal(result.state, 'available')
-  assert.deepEqual(seen.authorize, [{ turn }])
-  assert.deepEqual(seen.outcomes, [{ keyed: false, ok: true, state: 'available' }])
+  assert.deepEqual(seen.authorize, [undefined])
+  assert.deepEqual(seen.outcomes, [{ keyed: true, ok: true, state: 'available', keyFingerprint: 'fp-row' }])
   assert.equal(seen.transport.length, 1)
-  assert.deepEqual(seen.transport[0].options.turn, turn)
+  assert.deepEqual(seen.transport[0].options.credential, { key: 'secret-key' })
+  assert.equal('turn' in seen.transport[0].options, false, 'the shared layer carries no agent turn state')
 }
 
 {
-  const { service, seen } = harness({ allowed: true, keyed: false }, { ok: true, data: [] })
+  const { service, seen } = harness({ allowed: true, keyed: true, keyFingerprint: 'fp-empty', credential: { key: 'secret-key' } }, { ok: true, data: [] })
   const result = await service.call('ft_v1_finance_income', {})
   assert.equal(result.state, 'empty')
-  assert.deepEqual(seen.outcomes, [{ keyed: false, ok: true, state: 'empty' }])
+  assert.deepEqual(seen.outcomes, [{ keyed: true, ok: true, state: 'empty', keyFingerprint: 'fp-empty' }])
 }
 
 {
   const denied = Object.assign(new Error('HTTP 403 route_not_allowed'), { status: 403 })
-  const { service, seen } = harness({ allowed: true, keyed: true }, denied)
+  const { service, seen } = harness({ allowed: true, keyed: true, keyFingerprint: 'fp-paid', credential: { key: 'secret-key' } }, denied)
   const result = await service.call('ft_v2_stock_minutes', {})
   assert.equal(result.state, 'denied')
   assert.equal(seen.outcomes[0].keyed, true)
   assert.equal(seen.outcomes[0].ok, false)
   assert.equal(seen.outcomes[0].state, 'denied')
+  assert.equal(seen.outcomes[0].keyFingerprint, 'fp-paid')
 }
 
 {
   const failed = new Error('connect ECONNREFUSED')
-  const { service, seen } = harness({ allowed: true, keyed: false }, failed)
+  const { service, seen } = harness({ allowed: true, keyed: true, keyFingerprint: 'fp-failed', credential: { key: 'secret-key' } }, failed)
   const result = await service.call('ft_v1_finance_income', {})
   assert.equal(result.state, 'failed')
-  assert.deepEqual(seen.outcomes, [{ keyed: false, ok: false, state: 'failed' }])
+  assert.deepEqual(seen.outcomes, [{ keyed: true, ok: false, state: 'failed', keyFingerprint: 'fp-failed' }])
 }
 
 {
-  // A settings host from before the gate has no access field: the shared
-  // service keeps its old behaviour instead of throwing.
+  // A host from before the gate has no access field: the shared service keeps
+  // its compatibility path instead of throwing.
   const transport = {
     async call() { return { value: { ok: true, data: [{ value: 'row' }] } } },
     async listTools() { return [] },
   }
-  const service = createFtshareDataService({ transport })
-  assert.equal((await service.call('ft_v1_finance_income', {})).state, 'available')
+  assert.equal((await createFtshareDataService({ transport }).call('ft_v1_finance_income', {})).state, 'available')
 }
 
 {
-  // Agent tools forward the committed turn identity resolved for their agent;
-  // background calls without an agent never invent one.
+  // Agent tools forward only their cancellation signal. They no longer read
+  // or send any turn identity for the removed temporary-access lease.
   const { apply } = await import('../lib/tools.js')
   const registered = []
   const seen = []
@@ -118,12 +118,6 @@ function harness(authorization, answer) {
         }
       },
     },
-    ftshareSettings: {
-      apiKey: {
-        resolve: async () => undefined,
-        access: { turnForAgent: agentId => agentId === 'agent-session' ? { sessionId: 'session', turn: 42 } : undefined },
-      },
-    },
   })
   const tool = registered.find(definition => definition.name === 'ftshare_finance_income')
   assert.ok(tool)
@@ -131,9 +125,9 @@ function harness(authorization, answer) {
   const denied = await tool.execute({ stock_code: '600519' }, { agent: { id: 'agent-session' }, signal })
   assert.equal(denied.state, 'denied')
   assert.equal(denied.text, FTSHARE_KEY_REQUIRED_REPLY)
-  assert.deepEqual(seen.at(-1).options.turn, { sessionId: 'session', turn: 42 })
+  assert.deepEqual(Object.keys(seen.at(-1).options), ['signal'])
+  assert.equal(seen.at(-1).options.signal, signal)
   await tool.execute({ stock_code: '600519' }, { signal })
-  assert.equal(seen.at(-1).options.turn, undefined)
   assert.equal(seen.at(-1).options.signal, signal)
 }
 
@@ -145,7 +139,6 @@ function harness(authorization, answer) {
     accessGate: {
       async authorize() { throw new Error('ledger read-only') },
       async recordOutcome() { seen.outcomes += 1 },
-      turnForAgent() { return undefined },
     },
     logger: { warn() { seen.warnings += 1 } },
   })
@@ -168,7 +161,6 @@ function harness(authorization, answer) {
     accessGate: {
       async authorize() { return { allowed: false, keyed: false, unavailable: true } },
       async recordOutcome() {},
-      turnForAgent() { return undefined },
     },
   })
   const denied = await service.call('ft_v1_finance_income', {})
@@ -192,7 +184,6 @@ function harness(authorization, answer) {
     accessGate: {
       async authorize() { return { allowed: true, keyed: true, keyFingerprint: 'fp-bound', credential: { key: 'bound-secret' } } },
       async recordOutcome() {},
-      turnForAgent() { return undefined },
     },
   })
   const allowed = await service.call('ft_v1_finance_income', {})
@@ -200,11 +191,11 @@ function harness(authorization, answer) {
   assert.deepEqual(seen.transport[0].credential, { key: 'bound-secret' })
 }
 
-console.log('key gate: denial stays local, success/failure outcomes recorded, fixed model copy rendered')
+console.log('key gate: anonymous calls stay local, keyed outcomes recorded, fixed model copy rendered')
 
 {
-  // Real Cordis: the tools plugin does not inject ftshareSettings, but must be
-  // able to look up the sibling host through ctx.get without throwing.
+  // Real Cordis: the tools plugin works without any settings sibling and only
+  // forwards the execution cancellation signal.
   const { Context } = await import('@deepseek-ai/cordis')
   const toolsModule = await import('../lib/tools.js')
   const ctx = new Context()
@@ -214,13 +205,12 @@ console.log('key gate: denial stays local, success/failure outcomes recorded, fi
   ctx.provide('ftshareData', {
     async call(_tool, _args, options) { seen.push(options); return { ok: true, state: 'empty', rows: [], source: { name: 'FTShare', fetchedAt: '2026-12-22T04:00:00.000Z' } } },
   })
-  ctx.provide('ftshareSettings', { apiKey: { access: { turnForAgent: id => id === 'real-agent' ? { sessionId: 'real-session', turn: 11 } : undefined } } })
   await ctx.plugin(toolsModule)
   const tool = registered.find(definition => definition.name === 'ftshare_finance_income')
   assert.ok(tool, 'real Cordis should register the finance tool')
-  await tool.execute({ stock_code: '600519' }, { agent: { id: 'real-agent' }, signal: new AbortController().signal })
-  assert.deepEqual(seen.at(-1).turn, { sessionId: 'real-session', turn: 11 })
-  await tool.execute({ stock_code: '600519' }, { agent: { id: 'background-agent' }, signal: new AbortController().signal })
-  assert.equal(seen.at(-1).turn, undefined)
+  const signal = new AbortController().signal
+  await tool.execute({ stock_code: '600519' }, { agent: { id: 'real-agent' }, signal })
+  assert.deepEqual(Object.keys(seen.at(-1)), ['signal'])
+  assert.equal(seen.at(-1).signal, signal)
   await ctx.dispose?.()
 }

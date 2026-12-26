@@ -153,8 +153,8 @@ export function createApiKeySettings(store: CredentialStore, validator?: Validat
     ...(access === undefined ? {} : { access }),
     async describe(options?: { readonly readOnly?: boolean }) {
       while (true) {
-        // Passive observers still need the current Key fingerprint, but must not
-        // write the ledger watermark or take its blocking lock on every poll.
+        // Passive observers still need the current Key fingerprint without
+        // taking the ledger lock or changing in-process observation state.
         const key = options?.readOnly === true ? await current(true) : await current()
         const started = revision
         const { configured, writable, source } = await store.describe()
@@ -173,7 +173,7 @@ export function createApiKeySettings(store: CredentialStore, validator?: Validat
               : await access.snapshot(key !== undefined, viewFingerprint)
           } catch (error) {
             logger?.warn('FtShare Key access view unavailable', { message: error instanceof Error ? error.message : String(error) })
-            // Fail closed for temporary access while keeping a configured Key runnable.
+            // Fail closed for an unresolved access view while keeping a configured Key runnable.
             accessView = { freeRunAvailable: key !== undefined, paidConfirmed: false }
           }
         }

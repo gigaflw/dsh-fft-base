@@ -32,18 +32,6 @@ export const name = '@dsh-ft/dsh-fft-ftshare/tools'
 /** 注册工具要 `tools`，取数要全局 plane 的 `ftshareData`。 */
 export const inject = ['tools', 'ftshareData']
 
-/** Resolve the committed turn for this tool execution; absent for background calls. */
-function callOptionsOf(ctx: Context, exec: ToolRunContext): { signal: AbortSignal; turn?: { sessionId: string; turn: number } } {
-  // Tools inject `tools` and `ftshareData`, not the settings sibling. Reading a
-  // non-injected property through the Cordis context proxy throws; ctx.get is
-  // the supported unscoped lookup and stays undefined on old hosts.
-  type SettingsLike = { apiKey?: { access?: { turnForAgent(id: string): { sessionId: string; turn: number } | undefined } } }
-  const host = ctx as unknown as { get?: (name: string) => unknown; ftshareSettings?: SettingsLike }
-  const settings = (typeof host.get === 'function' ? host.get('ftshareSettings') : host.ftshareSettings) as SettingsLike | undefined
-  const turn = exec.agent?.id === undefined ? undefined : settings?.apiKey?.access?.turnForAgent(exec.agent.id)
-  return { signal: exec.signal, ...(turn === undefined ? {} : { turn }) }
-}
-
 /**
  * 工具的规范化输出：渲染好的正文加四态结局。
  *
@@ -100,7 +88,7 @@ function register(ctx: Context, entry: Capability): void {
     parameters: entry.args,
     output: toolOutput,
     async execute(args: unknown, exec: ToolRunContext) {
-      const result = await ctx.ftshareData.call(entry.interface, (args ?? {}) as Record<string, unknown>, callOptionsOf(ctx, exec))
+      const result = await ctx.ftshareData.call(entry.interface, (args ?? {}) as Record<string, unknown>, { signal: exec.signal })
       return { tool: entry.interface, state: result.state, text: renderCallResult(entry.title, entry.interface, result) }
     },
   }))
@@ -146,7 +134,7 @@ function registerCatalogTool(ctx: Context): void {
           text: `缺必填入参：${missing.join('、')}。${entry.name} 的必填项见目录索引里带 * 的名字。`,
         }
       }
-      const result = await ctx.ftshareData.call(entry.name, callArgs, callOptionsOf(ctx, exec))
+      const result = await ctx.ftshareData.call(entry.name, callArgs, { signal: exec.signal })
       return { tool: entry.name, state: result.state, text: renderCallResult(entry.title, entry.name, result) }
     },
   }))

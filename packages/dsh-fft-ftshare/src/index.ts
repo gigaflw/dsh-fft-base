@@ -47,7 +47,6 @@ import {
   type FtshareDataService,
   type FtshareNotice,
   type FtshareToolInfo,
-  type FtshareTurnRef,
 } from './contract.js'
 import { asText, classifyFailure, fingerprintOf, isRecord, permissionNoticeFromPayload, stringifyQuietly } from './errors.js'
 import { rowsOf } from './rows.js'
@@ -102,10 +101,9 @@ export interface FtshareDataServiceOptions {
 
 /** Structural slice of the settings host's Key-access ledger. */
 export interface FtshareAccessGate {
-  authorize(input?: { readonly turn?: FtshareTurnRef }): Promise<{
+  authorize(input?: { readonly resolvedKey?: string | null }): Promise<{
     allowed: boolean
     keyed: boolean
-    protectedTurn?: boolean
     keyFingerprint?: string
     /** Credential unavailable locally; distinct from a confirmed Key requirement. */
     unavailable?: boolean
@@ -120,7 +118,6 @@ export interface FtshareAccessGate {
     keyFingerprint?: string
     transient?: boolean
   }): Promise<void>
-  turnForAgent(agentId: string | undefined): FtshareTurnRef | undefined
 }
 
 /**
@@ -350,7 +347,7 @@ export function createFtshareDataService(options: FtshareDataServiceOptions): Ft
       if (gate !== undefined) {
         let allowed = false
         try {
-          const authorization = await gate.authorize(callOptions?.turn === undefined ? undefined : { turn: callOptions.turn })
+          const authorization = await gate.authorize()
           allowed = authorization.allowed
           keyed = authorization.keyed
           keyFingerprint = authorization.keyFingerprint
@@ -479,7 +476,7 @@ export function apply(ctx: Context, config?: FtshareDataConfig): void {
     transport,
     logger,
     accessGate: {
-      authorize: async input => {
+      authorize: async () => {
         let key: string | undefined
         try {
           const apiKey = ctx.ftshareSettings?.apiKey
@@ -495,7 +492,7 @@ export function apply(ctx: Context, config?: FtshareDataConfig): void {
           return { allowed: false, keyed: false, unavailable: true }
         }
         const access = ctx.ftshareSettings?.apiKey.access
-        const authInput = { ...(input ?? {}), resolvedKey: key === undefined ? null : key }
+        const authInput = { resolvedKey: key === undefined ? null : key }
         if (access === undefined) {
           return key === undefined
             ? { allowed: true, keyed: false, credential: {} }
@@ -510,7 +507,6 @@ export function apply(ctx: Context, config?: FtshareDataConfig): void {
         const access = ctx.ftshareSettings?.apiKey.access
         if (access !== undefined) await access.recordOutcome(outcome)
       },
-      turnForAgent: agentId => ctx.ftshareSettings?.apiKey.access?.turnForAgent(agentId),
     },
   }))
 }

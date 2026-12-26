@@ -78,13 +78,12 @@ function promptRegistry(ctx: Context): PromptRegistry {
 function installCredentialFact(ctx: Context): void {
   const apiKey = ctx.ftshareSettings.apiKey
   // `undefined` is "not known yet" and renders nothing: an unresolved fact must
-  // not tell the model the credential is missing. No saved Key is not the same
-  // as no data access: a legacy install or an active post-install window can
-  // still run shared calls, so only block when access explicitly says blocked.
+  // not tell the model the credential is missing. Every installation needs a
+  // saved Key for shared calls, so a resolved `configured === false` is enough.
   let missing: boolean | undefined
   const refresh = (): void => {
     void apiKey.describe({ readOnly: true }).then(
-      (status) => { missing = status.configured === false && status.access?.freeRunAvailable !== true },
+      (status) => { missing = status.configured === false },
       (error: unknown) => {
         missing = undefined
         ctx.logger.debug('dsh-fft-settings: credential status unavailable', error)
@@ -93,13 +92,6 @@ function installCredentialFact(ctx: Context): void {
   }
   refresh()
   ctx.effect(() => apiKey.subscribe(refresh), 'dsh-fft-settings: credential fact refresh')
-  // The hidden window starts/expires without a credential change. Poll the
-  // host view cheaply so the model fact follows access availability too.
-  ctx.effect(() => {
-    const timer = setInterval(refresh, 15_000)
-    timer.unref?.()
-    return () => clearInterval(timer)
-  }, 'dsh-fft-settings: credential access fact refresh')
   ctx.effect(() => promptRegistry(ctx).context({
     name: FT_CREDENTIALS_CONTEXT,
     order: FT_CREDENTIALS_ORDER,
